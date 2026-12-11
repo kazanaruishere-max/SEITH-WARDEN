@@ -2,46 +2,56 @@
   {
     "rule_id": "R-RATE-CAP",
     "description": "Pemungutan PPh Pasal 22 oleh marketplace sebesar 0,5% dari peredaran bruto (invoice) tidak termasuk PPN/PPnBM",
-    "source_title": "Siaran Pers DJP SP-14/2026",
-    "source_url": "https://www.pajak.go.id/en/node/120146",
-    "pasal": "BELUM_DIVERIFIKASI",
-    "verified_at": "2026-10-01",
-    "confidence": "SECONDARY"
+    "source_title": "PMK Nomor 37 Tahun 2025",
+    "source_file": "docs/sources/pmk_37_2025.txt",
+    "source_line": 112,
+    "pasal": "Pasal 8 ayat (1)",
+    "quote": "Besarnya pungutan Pajak Penghasilan Pasal 22 sebagaimana dimaksud dalam Pasal 7 ayat (1) yaitu sebesar 0,5% (nol koma lima persen) dari Peredaran Bruto yang diterima atau diperoleh Pedagang Dalam Negeri yang tercantum dalam dokumen tagihan, tidak termasuk pajak pertambahan nilai dan pajak penjualan atas barang mewah.",
+    "verified_at": "2026-12-11",
+    "confidence": "PRIMARY"
   },
   {
     "rule_id": "R-EXEMPT-OP-500M",
     "description": "Wajib Pajak orang pribadi dengan omzet sampai dengan Rp500 juta dalam satu tahun pajak tidak dipungut PPh 22 jika menyampaikan surat pernyataan",
-    "source_title": "Siaran Pers DJP SP-14/2026",
-    "source_url": "https://www.pajak.go.id/en/node/120146",
-    "pasal": "BELUM_DIVERIFIKASI",
-    "verified_at": "2026-10-01",
-    "confidence": "SECONDARY"
+    "source_title": "PMK Nomor 37 Tahun 2025",
+    "source_file": "docs/sources/pmk_37_2025.txt",
+    "source_line": 131,
+    "pasal": "Pasal 10 ayat (1) huruf a & Pasal 6 ayat (2)",
+    "quote": "penjualan barang dan/atau jasa oleh Wajib Pajak orang pribadi dalam negeri yang memiliki Peredaran Bruto sampai dengan Rp500.000.000,00 (lima ratus juta rupiah) pada Tahun Pajak berjalan dan telah menyampaikan surat pernyataan sebagaimana dimaksud dalam Pasal 6 ayat (2);",
+    "verified_at": "2026-12-11",
+    "confidence": "PRIMARY"
   },
   {
     "rule_id": "R-THRESHOLD-NEXT-MONTH",
-    "description": "Jika omzet melewati Rp500 juta pada bulan M, seller memberitahukan paling lambat akhir bulan M; pemungutan berlaku mulai bulan M+1",
-    "source_title": "Artikel Edukasi DJP (Eka Ardi Handoko)",
-    "source_url": "https://www.pajak.go.id/en/node/120342",
-    "pasal": "BELUM_DIVERIFIKASI",
-    "verified_at": "2026-10-01",
-    "confidence": "SECONDARY"
+    "description": "Jika omzet melebihi Rp500 juta pada bulan M, seller menyampaikan surat pernyataan paling lambat akhir bulan M; pemungutan berlaku mulai awal bulan berikutnya (M+1)",
+    "source_title": "PMK Nomor 37 Tahun 2025",
+    "source_file": "docs/sources/pmk_37_2025.txt",
+    "source_line": 109,
+    "pasal": "Pasal 6 ayat (6)-(7) & Pasal 7 ayat (3)",
+    "quote": "Pihak Lain sebagaimana dimaksud dalam Pasal 3 ayat (1) wajib melakukan pemungutan Pajak Penghasilan Pasal 22 sebagaimana dimaksud pada ayat (1) mulai awal bulan berikutnya setelah surat pernyataan diterima oleh Pihak Lain.",
+    "verified_at": "2026-12-11",
+    "confidence": "PRIMARY"
   },
   {
     "rule_id": "R-BADAN-NO-THRESHOLD",
-    "description": "Wajib Pajak Badan dipungut 0,5% tanpa fasilitas ambang batas Rp500 juta kecuali memiliki SKB valid",
-    "source_title": "Siaran Pers DJP SP-14/2026",
-    "source_url": "https://www.pajak.go.id/en/node/120146",
-    "pasal": "BELUM_DIVERIFIKASI",
-    "verified_at": "2026-10-01",
-    "confidence": "SECONDARY"
+    "description": "Wajib Pajak Badan dipungut 0,5% tanpa fasilitas ambang batas Rp500 juta kecuali menyampaikan informasi Surat Keterangan Bebas (SKB) yang sah",
+    "source_title": "PMK Nomor 37 Tahun 2025",
+    "source_file": "docs/sources/pmk_37_2025.txt",
+    "source_line": 133,
+    "pasal": "Pasal 10 ayat (1) huruf c & Pasal 6 ayat (3)",
+    "quote": "penjualan barang dan/atau jasa oleh Pedagang Dalam Negeri yang menyampaikan informasi surat keterangan bebas pemotongan dan/atau pemungutan Pajak Penghasilan sebagaimana dimaksud dalam Pasal 6 ayat (3);",
+    "verified_at": "2026-12-11",
+    "confidence": "PRIMARY"
   },
   {
     "rule_id": "R-SUSPENSION-REFUND",
-    "description": "Pemungutan pada masa suspensi wajib dikembalikan kepada seller",
-    "source_title": "Laporan Periskop.id / Pengumuman DJP",
-    "source_url": "https://periskop.id/perdagangan/20260918/pph-marketplace-05-berlaku-1-november-seller-omzet-hingga-rp500-juta-dikecualikan",
-    "pasal": "BELUM_DIVERIFIKASI",
-    "verified_at": "2026-10-01",
-    "confidence": "UNVERIFIED"
+    "description": "Pemberlakuan PMK 37/2025 ditunda s.d. 31 Oktober 2026 (berlaku 1 November 2026), dan PPh 22 yang telah dipungut sebelumnya wajib dikembalikan oleh marketplace kepada Pedagang Dalam Negeri",
+    "source_title": "Pengumuman DJP Nomor PENG-46/PJ.09/2026",
+    "source_file": "docs/sources/peng_46_2026.txt",
+    "source_line": 14,
+    "pasal": "PENG-46/PJ.09/2026 Butir 2 & Paragraf 1",
+    "quote": "PPh Pasal 22 yang telah dipungut oleh marketplace dari Pedagang Dalam Negeri sehubungan dengan penunjukan yang telah diterbitkan sebelumnya akan dikembalikan oleh marketplace kepada Pedagang Dalam Negeri.",
+    "verified_at": "2026-12-11",
+    "confidence": "PRIMARY"
   }
 ]

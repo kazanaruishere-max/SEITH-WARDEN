@@ -1,14 +1,16 @@
-# SEITH-WARDEN — Dual Compliance Engine for OJK & Marketplace Tax
+# SEITH-WARDEN v1.1 — Dual Compliance Engine for OJK & Marketplace Tax
 
 **ID:** Mesin kepatuhan ganda untuk fintech di Indonesia — (1) **PADK Migration & Rate-Cap Radar** untuk audit SOP lending (SEOJK→PADK, bunga 0,1%/hari, Lock Cap 100%) dan (2) **Seller Payout & PPh 22 Guard** untuk rekonsiliasi pungutan marketplace (PMK 37/2025, 0,5%, ambang Rp500jt). Deterministik `Decimal`, jejak audit `SHA-256/HMAC`, dua flow Langflow terpisah.
 
 **EN:** Dual compliance engine for Indonesian fintech — (1) **PADK Migration & Rate-Cap Radar** for lending SOP audit (SEOJK→PADK, 0.10%/day, 100% Lock Cap) and (2) **Seller Payout & PPh 22 Guard** for marketplace withholding reconciliation (PMK 37/2025, 0.5%, Rp500M threshold). Deterministic `Decimal`, auditable `SHA-256/HMAC`, two isolated Langflow flows.
 
-> **Stack 100% Free Tier:** Gemini 1.5 Flash (`GOOGLE_API_KEY`) + `text-embedding-004` + `chroma-local` + Langflow `:7860` + Google Sheets API + `urllib` stdlib. No vendor lock for MVP.
-> **Free Stack EN:** Same — free tier only, zero paid infra for MVP.
+> **Rilis v1.1:** Perbaikan `LOCK_CAP 100%` (`Pasal 12 Ayat 3`) vs `RATE_CAP 0,10%` (`Pasal 12 Ayat 1`), pemasangan `NumericConsistencyValidator` di flow Seller Guard (`10v14e`), fitur *Side-by-Side Clause Diff* (`tools/clause_diff.py`) & *Single-Clause Sandbox Preview* (`tools/sandbox_preview.py`), +10 *edge-case* oracle, benchmark deterministik S01–S13 (`13/13`), serta verifikasi sumber primer resmi PMK 37/2025 & PENG-46/PJ.09/2026 (`PRIMARY_VERIFIED`).
+
+> **Stack 100% Free Tier:** Langflow `:7860` (`LanguageModelComponent-global` via Model Provider, `temp 0.1`) + Python stdlib (`re`, `Decimal`, `hmac`, `hashlib`, `urllib`) + Google Sheets API. Tanpa vendor lock untuk MVP.
+> **Free Stack EN:** Same — Langflow `:7860` + deterministic Python stdlib + Google Sheets API, zero paid infra for MVP.
 > **Integrasi / Integration:** Langflow MCP `streamablehttp :7860` + IBM Bob (formalitas, protocol identik dengan opencode). Lihat `docs/assets/bob-integration.md` (PDF Hal 21, 30).
 
-![Build](https://img.shields.io/badge/build-verify.ps1%20GREEN-brightgreen) ![Tests](https://img.shields.io/badge/tests-8%2B13%20PASS-brightgreen) ![Graph](https://img.shields.io/badge/graph-10v13e%20x2%20OK-blue) ![Oracle](https://img.shields.io/badge/oracle-533jt%20106.60%25%20%7C%2070k-blue) ![License](https://img.shields.io/badge/license-source--available-lightgrey)
+![Build](https://img.shields.io/badge/build-verify.ps1%20GREEN-brightgreen) ![Tests](https://img.shields.io/badge/tests-52%20PASS-brightgreen) ![Graph](https://img.shields.io/badge/graph-10v13e%20%7C%2010v14e%20OK-blue) ![Oracle](https://img.shields.io/badge/oracle-533jt%20106.60%25%20%7C%2070k-blue) ![License](https://img.shields.io/badge/license-source--available-lightgrey)
 
 ---
 
@@ -20,9 +22,9 @@
 
 ## Ringkasan Eksekutif | Executive Summary
 
-**ID:** SEITH-WARDEN memotong audit manual 10–14 hari menjadi hitungan jam. Modul SOP memastikan 100% migrasi rujukan regulasi dan kepatuhan plafon numerik. Modul Seller Guard menghitung posisi ambang UMKM, mendeteksi lebih-pungut dan refund tertahan, serta menghasilkan draf klaim siap salin dengan jejak audit 11 kolom dan `Bar ASCII capped`. Semua angka dihitung kode `Decimal`, bukan LLM; setiap file di-fingerprint `SHA-256`.
+**ID:** SEITH-WARDEN mengotomatiskan pra-audit kepatuhan SOP dan rekonsiliasi pajak seller secara deterministik (benchmark baseline deterministik S01–S13: `13/13` lulus dalam `0,579 ms`). Modul SOP memetakan rujukan regulasi, memverifikasi plafon numerik `0,10%/hari` dan `Lock Cap 100%`, serta menghasilkan perbandingan berdampingan (*Side-by-Side Diff*) siap persetujuan tim hukum dan mode simulasi 1 klausul (*Sandbox Preview*). Modul Seller Guard menghitung posisi ambang UMKM, mendeteksi lebih-pungut dan refund tertahan, serta memvalidasi narasi LLM melalui `NumericConsistencyValidator` dengan jejak audit 11 kolom dan `Bar ASCII capped`. Semua angka dihitung kode `Decimal`, bukan LLM; setiap file di-fingerprint `SHA-256`.
 
-**EN:** SEITH-WARDEN cuts 10–14 day manual audits to hours. The SOP module ensures 100% regulatory reference migration and numeric ceiling compliance. The Seller Guard computes UMKM threshold position, detects over-withholding and pending refunds, and produces copy-ready claim drafts with 11-column audit trail and `capped ASCII Bar`. All numbers are computed by `Decimal` code, not LLM; every input is fingerprinted with `SHA-256`.
+**EN:** SEITH-WARDEN automates deterministic SOP pre-audit and seller tax reconciliation (deterministic S01–S13 benchmark: `13/13` passed in `0.579 ms`). The SOP module maps regulatory citations, verifies `0.10%/day` and `100% Lock Cap` ceilings, and provides *Side-by-Side Clause Diff* for legal approval plus *Single-Clause Sandbox Preview*. The Seller Guard computes UMKM threshold position, detects over-withholding and pending refunds, and validates LLM narratives via `NumericConsistencyValidator` with an 11-column audit trail and `capped ASCII Bar`. All numbers are computed by `Decimal` code, not LLM; every input is fingerprinted with `SHA-256`.
 
 **Hipotesis monetisasi (belum divalidasi) / Monetization hypothesis (unvalidated):**
 **ID:** B2B SaaS untuk tim compliance tanpa retainer konsultan. Belum diuji willingness-to-pay; harga ditetapkan setelah pilot.
@@ -48,9 +50,9 @@
 
 ### Modul 1 — PADK Migration & Rate-Cap Radar (SOP)
 
-**ID:** `tools/pii_sanitizer.py` (NIK→rek→email) → chunk SOP 800/150 vs PADK hierarchical → `RefMapper (0.0)` + `RuleAuditor (0.0) + Code+GraphLookup` → `RiskSynthesizer (0.1)` → Sheets 9 kolom + Webhook HIGH-only → `Preliminary Advisory`.
+**ID:** `tools/pii_sanitizer.py` (NIK→rek→email) → `DeterministicVerifier` (auto-detect `RATE_CAP 0,10%` Pasal 12 Ayat 1 & `LOCK_CAP 100%` Pasal 12 Ayat 3) → `RefMapper` + `RuleAuditor` + `RiskSynthesizer` (via `LanguageModelComponent-global` `temp 0.1`) → `tools/clause_diff.py` (*Side-by-Side Diff*) & `tools/sandbox_preview.py` → Sheets + Webhook HIGH-only → `Preliminary Advisory`.
 
-**EN:** Same pipeline — `RefMapper (0.0)` detects deprecated codes, `RuleAuditor (0.0) + deterministic Code+Graph` checks 0.10%/100%, `RiskSynthesizer (0.1)` scores HIGH/MEDIUM/LOW with JSON fallback `PERLU_VERIFIKASI_MANUAL`.
+**EN:** Same pipeline — `DeterministicVerifier` checks `0.10%/day` & `100% Lock Cap`, 3 chained agents (`RefMapper`, `RuleAuditor`, `RiskSynthesizer`) synthesize citations and risk (`HIGH`/`MEDIUM`/`LOW`/`PERLU_VERIFIKASI_MANUAL`), plus Side-by-Side Diff and Single-Clause Sandbox Preview.
 
 ### Modul 2 — Seller Payout & PPh 22 Guard
 
@@ -58,7 +60,7 @@
 
 **EN:** Same — strict CSV header validation, threshold tracking, withholding audit with `HMAC SellerRef`, 11-column Sheets with `SHA-256` integrity.
 
-**Pemisahan / Isolation:** Dua flow terpisah — `seith_warden_flow.json` (SOP, `4DCB`, 10v13e, restore `8F1C` clean) dan `seith_warden_seller_guard.json` (Seller, `4621`, 10v13e, `HMAC/BOM/Bar`). Import sebagai **dua flow berbeda**, jangan menimpa. Oracle 66 anda: `tests/fixtures/ORACLE_manual_2026-11-01.md`.
+**Pemisahan / Isolation:** Dua flow terpisah — `seith_warden_flow.json` (SOP, `10v13e`) dan `seith_warden_seller_guard.json` (Seller, `10v14e`, `HMAC/BOM/Bar/NumericConsistencyValidator`). Import sebagai **dua flow berbeda**, jangan menimpa. Oracle 66 baris: `tests/fixtures/ORACLE_manual_2026-11-01.md`.
 
 ---
 
@@ -67,8 +69,8 @@
 ```
                 ┌─────────────────────────────────────────────┐
                 │        Langflow :7860  (dua flow terpisah)  │
-  SOP CSV/txt ──┤  seith_warden_flow.json (SOP 10v13e 4DCB)    ├──► Chat Output SOP
-  Seller CSV ───┤  seith_warden_seller_guard.json (4621)      ├──► Chat Output Seller Guard
+  SOP txt ──────┤  seith_warden_flow.json (SOP 10v13e)        ├──► Chat Output SOP
+  Seller CSV ───┤  seith_warden_seller_guard.json (10v14e)    ├──► Chat Output Seller Guard
                 │  MCP streamablehttp a760286c.../streamable  │
                 │  Global Variables: SELLER_REF_KEY (HMAC)    │
                 └──────────────┬──────────────────────────────┘
@@ -77,9 +79,9 @@
                          Google Sheets (dua sheet terpisah)
 ```
 
-**ID:** SOP: dual-vector `collection_sop_internal` (800/150) vs `collection_ojk_padk2026` (hierarchical) — isolasi anti `context-bleeding`. Seller: `ThresholdGuard` + `WithholdingAuditor` deterministik `Decimal`. Keduanya berbagi `SELLER_REF_KEY` Global Variable (fail-closed `ValueError` jika tidak disetel) dan `SELLER_GUARD_SHEETS_URL/TOKEN` terpisah dari `SHEETS_WEBHOOK_URL`.
+**ID:** Kedua flow JSON berjalan di Langflow `:7860` menggunakan node deterministik Python + 3 agent LLM berantai (`LanguageModelComponent-global`). Catatan arsitektur: `chroma-local` / `GraphLookup` belum dipasang sebagai node di dalam flow JSON saat ini (tersedia sebagai modul Python `tools/ceiling_verify.py` + `data/kb/padk_graph.json`). Seller Guard menghubungkan `CustomComponent-verifier` langsung ke `CustomComponent-sheets_webhook` untuk validasi `NumericConsistencyValidator`. Keduanya membaca `SELLER_REF_KEY` / `SELLER_GUARD_SHEETS_*` dari Global Variables (`self.variables`) atau env.
 
-**EN:** SOP: dual-vector isolated. Seller: deterministic `Decimal` guards. Both share `SELLER_REF_KEY` (fail-closed) and isolated Sheets env vars. Banner `[PERINGATAN UNVERIFIED]` + `[DUMMY DATASET]` tetap tampil sampai `docs/sources/` terisi → `pmk37_rules.json` `PRIMARY`.
+**EN:** Both JSON flows run on Langflow `:7860` with deterministic Python nodes + 3 chained LLM agents (`LanguageModelComponent-global`). Architecture note: `chroma-local` / `GraphLookup` are not embedded as separate nodes inside the exported JSON flows (grounding rules live in `tools/ceiling_verify.py` + `data/kb/padk_graph.json`). Seller Guard wires `CustomComponent-verifier` directly to `CustomComponent-sheets_webhook` for `NumericConsistencyValidator` checks. `pmk37_config.json` & `pmk37_rules.json` are `PRIMARY_VERIFIED` against `docs/sources/pmk_37_2025.txt` & `peng_46_2026.txt`; `[DUMMY DATASET]` banner remains active for `sales_export_dummy.csv`.
 
 Detail: `docs/arsitektur.md` §1–§9, `docs/setup_seller_guard_sheets.md`, `docs/assets/bob-integration.md`.
 
@@ -90,9 +92,8 @@ Detail: `docs/arsitektur.md` §1–§9, `docs/setup_seller_guard_sheets.md`, `do
 | Lapisan / Layer | Teknologi | Keterangan / Notes |
 |---|---|---|
 | Orchestrator | Langflow + MCP `streamablehttp` | `:7860`, `Action+Input`, `project a760286c...` |
-| LLM | Gemini 1.5 Flash (`GOOGLE_API_KEY`) | `temp 0.0 / 0.0 / 0.1` locked |
-| Embedding | `text-embedding-004` | free tier |
-| Vector | `chroma-local` | dual-collection isolated (`astra` opsional) |
+| LLM | Langflow `LanguageModelComponent-global` | `temp 0.1` di JSON flow, provider dikonfigurasi via Langflow Settings |
+| Knowledge Base | `data/kb/padk_2026_curated.md` + `padk_graph.json` | Kurasi statis + graf plafon `0.10`/`100` (tanpa node Chroma di JSON) |
 | Sanitizer | Python `re` + `hmac` + `hashlib` | stdlib only, HMAC SellerRef |
 | Transport | `urllib.request` | stdlib, `allow_redirects`, `SKIPPED` honest |
 | Sheets | Google Apps Script `doPost(e)` | `?token=SEITH_WARDEN_...`, 9/11 cols |
@@ -113,15 +114,19 @@ flows/                          Flow Langflow (jangan taruh Python di sini)
   README.md
 tools/                          Python uv (fn <50, file 200-400)
   pii_sanitizer.py               re NIK→rek→email
-  ceiling_verify.py              re + Graph reVerify
+  ceiling_verify.py              re + Graph reVerify (RATE_CAP 0,10% + LOCK_CAP 100%)
+  clause_diff.py                 Side-by-Side Diff + READY_FOR_LEGAL_APPROVAL
+  sandbox_preview.py             Single-Clause Sandbox + PII redaction proof
+  verify_pmk37_sources.py        Fail-closed gate sumber primer PMK 37 & PENG-46
   seller_guard_engine.py         Decimal + SHA-256 + Threshold/Withholding + HMAC
   seller_guard_validator.py      NumericConsistency + EvidenceTable
   sheets_seller_dispatcher.py    urllib SKIPPED/LIVE
 data/kb/                        KB SSOT grounding
   padk_2026_curated.md           PADK curriculum
   padk_graph.json                ceiling 0.10/100
-  pmk37_config.json              UNVERIFIED null (menunggu docs/sources/)
-  pmk37_rules.json               SECONDARY (naik PRIMARY setelah kutip baris sumber)
+  pmk37_config.json              PRIMARY (terverifikasi ke docs/sources/)
+  pmk37_rules.json               PRIMARY (kutip pasal & baris sumber resmi)
+docs/sources/                   Teks resmi pemerintah (PMK 37/2025 & PENG-46/2026)
 data/sop_dummy/
   sop_bunga_dummy.md             10 klausul SOP (HIGH3/MED3/LOW2/COMP2)
   sales_export_dummy.csv         66 rows DUMMY as_of 2026-10-01 SHA 4deb
@@ -134,9 +139,14 @@ tests/
   fixtures/ORACLE_manual_2026-11-01.md  533jt 106.60% hand calc
   test_seller_guard.py           8 tests
   test_e2e_seller_guard.py       13 tests S1-S12
-docs/ + docs/decisions/          Knowledge SSOT (prd/arsitektur/security/CONTEXT/setup/adr)
+  test_ceiling_verify.py         9 tests (RATE_CAP + LOCK_CAP 100% + multi-param)
+  test_seller_guard_flow_runtime.py  3 tests (CSV 66 rows, profil dinamis, validator)
+  test_clause_diff_sandbox.py    5 tests (Side-by-Side Diff + Sandbox PII)
+  test_edge_cases.py             10 tests (+10 edge-case oracle)
+  test_verify_pmk37_sources.py   4 tests (fail-closed primary source gate)
+docs/ + docs/decisions/          Knowledge SSOT (prd/arsitektur/security/CONTEXT/setup/adr/feedback/checklist)
 .handoff/phase-NN-topic/          Governance (1 fase=1 folder, 00-overview + 01-*.md)
-scripts/ + .opencode/ + .github/  Ops & harness
+scripts/ + .opencode/ + .github/  Ops, benchmark_s01_s13.py, & harness
 ```
 
 **ID:** Cross-zona import liar dilarang — `tools/` tidak import `flows/`; `data/` tidak berisi kode.
@@ -148,11 +158,11 @@ scripts/ + .opencode/ + .github/  Ops & harness
 
 | Flow | File | Nodes | SHA | Deskripsi |
 |---|---|---|---|---|
-| SOP | `flows/seith_warden_flow.json` | 10v13e | `4DCB` | `PII → RefMapper → RuleAuditor (+Code+Graph) → RiskSynthesizer → Sheets 9 kolom + Webhook HIGH` — patched `cost_avoided→impact_note`, `hits 35jt=0` |
-| Seller Guard | `flows/seith_warden_seller_guard.json` | 10v13e | `4621` | `Seller PII (BOM/,;/strict head) → Verifier (HMAC fail-closed, config_demo ASSUMED, Bar capped, DUMMY/UNVERIFIED banner) → Sheets 11 cols + potential_claim 70k` |
+| SOP | `flows/seith_warden_flow.json` | 10v13e | `PII → Verifier (RATE_CAP 0,10% + LOCK_CAP 100%) → RefMapper → RuleAuditor → RiskSynthesizer → Sheets + Webhook HIGH` |
+| Seller Guard | `flows/seith_warden_seller_guard.json` | 10v14e | `Seller PII (CSV <=100k char) → Verifier (HMAC, profil dinamis, Bar capped) → Agent Chain → Sheets + NumericConsistencyValidator` |
 
-**ID:** Kedua flow `Graph.from_payload` 10v13e `OK`. Import **jangan menimpa**; set Global Variable `SELLER_REF_KEY` (fail-closed `ValueError` jika kosong).
-**EN:** Both `Graph.from_payload` 10v13e `OK`. Import as two flows; set `SELLER_REF_KEY` Global Variable.
+**ID:** Kedua flow `Graph.from_payload` valid (`10v13e` SOP, `10v14e` Seller Guard). Import **jangan menimpa**; set Global Variable `SELLER_REF_KEY` (fail-closed `ValueError` jika kosong).
+**EN:** Both `Graph.from_payload` pass (`10v13e` SOP, `10v14e` Seller Guard). Import as two separate flows; set `SELLER_REF_KEY` Global Variable.
 
 ---
 
@@ -219,17 +229,20 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_seller_guard.ps1  # 5 ga
 ## Verifikasi | Verification
 
 ```bash
-uv run ruff check .
+uvx ruff check .
 uv run python tools/pii_sanitizer.py        # NIK→rek→email ok
-uv run python tools/ceiling_verify.py       # re + Graph 0,1% ok
+uv run python tools/ceiling_verify.py       # RATE_CAP 0,1% + LOCK_CAP 100% ok
+uv run python tools/verify_pmk37_sources.py # → PRIMARY_VERIFIED
+uv run python -m unittest tests/test_ceiling_verify.py tests/test_seller_guard_flow_runtime.py tests/test_clause_diff_sandbox.py tests/test_edge_cases.py tests/test_verify_pmk37_sources.py
+uv run python tests/test_seller_guard.py  # 8 tests OK
+uv run python tests/test_e2e_seller_guard.py # 13 tests OK (total 52 tests PASS)
+uv run python scripts/benchmark_s01_s13.py --mode deterministic # 13/13 passed
 uv run python -m json.tool flows/seith_warden_flow.json
 uv run python -m json.tool flows/seith_warden_seller_guard.json
-powershell -ExecutionPolicy Bypass -File scripts/verify.ps1              # SOP gate GREEN
-powershell -ExecutionPolicy Bypass -File scripts/verify_seller_guard.ps1 # Seller 5 gates GREEN (8+13 + Graph 10v13e x2 + SHA 4deb)
 ```
 
 - SOP: `Graph.from_payload` `10v13e OK` + `verify.ps1` `GATE GREEN`.
-- Seller: `threshold 533jt 106,60% + bar [████ +6,60%] + claim 70k` cocok `expected vs engine` (bukan sebaliknya).
+- Seller: `threshold 533jt 106,60% + bar [████ +6,60%] + claim 70k` cocok `expected vs engine` (bukan sebaliknya), `Graph.from_payload` `10v14e OK`.
 - Sheets LIVE: POST nyata `HTTP 200 Row #N` (Row #3 verified), `SKIPPED` jika URL kosong (bukan error).
 - Tidak ada fabrikasi angka — `BELUM_DIVERIFIKASI` jika sumber belum ada.
 
@@ -248,7 +261,9 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_seller_guard.ps1 # Selle
 | `docs/prd.md` | Requirement + acceptance (§3.7) + monetisasi hipotesis |
 | `docs/hacktiv8_hackathon_national.md` | Checklist submission 4 Okt 2026 |
 | `docs/AGENTS.local.md` | Keputusan lokal + Decision Log P0 |
-| `data/kb/pmk37_*` | KB PMK 37 grounding SSOT + config UNVERIFIED + rules SECONDARY |
+| `data/kb/pmk37_*` | KB PMK 37 & PENG-46 (`PRIMARY_VERIFIED` terikat ke `docs/sources/`) |
+| `docs/feedback_mentor.md` | Rangkuman kritik & masukan mentor + roadmap Phase 04 |
+| `docs/validation_checklist.md` | Checklist riset kompetitor, 5 wawancara, & *usability testing* |
 | `tests/fixtures/ORACLE_manual...md` | Hand calc 533jt 106,60% |
 | `docs/assets/bob-integration.md` | Bob MCP client — protocol identik opencode |
 
@@ -262,16 +277,16 @@ Branch `main` protected. `handoff/NN-topic` dari `main` + worktree `../warden-wt
 
 - **Awal sesi:** `Read docs/AGENTS.local.md + .handoff/phase-NN/00-overview.md` + `skill://seith-warden-compliance`
 - **Akhir sesi:** `skill://handoff` + `todowrite` + `Accountability ✅/⚠️/🔻/♻️`
-- **Fase Aktif:** Phase 00 done + Phase 01 done (SOP `4DCB`) + Phase 02 hardening done + Phase 03 P0 oracle 66 `[4621]` — `verify_seller_guard.ps1` GREEN.
+- **Fase Aktif:** Phase 00–04 **done** (`README` sinkron, 52 tests PASS, `LOCK_CAP 100%`, `NumericConsistencyValidator`, `clause_diff`, `sandbox_preview`, +10 edge-case); Phase 05 Task `01–02` **done (`PRIMARY_VERIFIED`)**, Task `03` pending validasi lapangan.
 - **Tracer:** `.handoff/README.md` SSOT.
 
 ---
 
 ## Peta Jalan | Roadmap
 
-**MVP Hackathon (kini):** SOP dual-ingest + Graph 0,1/100 + Code deterministik + 3-agent + Sheets HITL + Seller 66-row Decimal + HMAC/BOM/Bar + Oracle 533jt `4deb`. Pisah flow agar Playground terisolasi. YAGNI OCR/BI/ISO Q2-Q4.
+**Rilis v1.1 (kini):** Dual flow terpisah (`10v13e` SOP & `10v14e` Seller Guard), `Decimal` deterministik + `SHA-256/HMAC`, *Side-by-Side Diff*, *Single-Clause Sandbox Preview*, benchmark deterministik S01–S13 (`13/13`), dan grounding sumber primer resmi `PMK 37/2025` & `PENG-46/PJ.09/2026` (`PRIMARY_VERIFIED`).
 
-**Q2–Q4:** OCR, multi-tenant, BI/PDP, OJK auto-sync. Free infra MVP = margin tinggi; upgrade Astra/Composio di Q2 saat SOM tertentu. `docs/sources/pmk_37_2025.txt` + `peng_46_2026.txt` belum ada → banner tetap.
+**Tahap Berikutnya (Validasi Perusahaan):** Riset kompetitor mendalam, wawancara minimal 5 profesional keuangan, dan *usability testing* ke tim kepatuhan/legal nyata (`docs/validation_checklist.md`).
 
 ---
 
