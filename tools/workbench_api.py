@@ -56,6 +56,22 @@ def handle_hitl_decision(payload: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
+def handle_hitl_list() -> dict[str, Any]:
+    """Return recorded HITL approval/rejection audit trail."""
+    return {"status": "OK", "items": list(reversed(_HITL_LOG))}
+
+
+def handle_sample_data(kind: str) -> dict[str, Any]:
+    """Load built-in dummy SOP or Seller CSV sample for 1-click Workbench demo."""
+    if kind == "sop":
+        txt = (ROOT / "data" / "sop_dummy" / "sop_bunga_dummy.md").read_text(encoding="utf-8")
+        return {"status": "OK", "kind": "sop", "content": txt}
+    if kind == "seller":
+        txt = (ROOT / "data" / "sop_dummy" / "sales_export_dummy.csv").read_text(encoding="utf-8")
+        return {"status": "OK", "kind": "seller", "content": txt}
+    return {"status": "ERROR", "reason": "Sample kind harus 'sop' atau 'seller'."}
+
+
 def _split_clauses(sop_text: str) -> list[str]:
     chunks = [c.strip() for c in _PASAL_SPLIT_RE.split(sop_text.strip()) if c.strip()]
     if len(chunks) <= 1 and "\n" in sop_text.strip():
@@ -158,4 +174,23 @@ def handle_seller_audit(payload: dict[str, Any]) -> dict[str, Any]:
     if use_demo:
         banners.append("[DUMMY DATASET]")
     res["banners"] = banners
+    th = res["summary"]["threshold"]
+    lines = [
+        "# Laporan Rekonsiliasi PPh 22 Seller — SEITH-WARDEN",
+        f"- **Status Aturan:** {cfg.get('status', 'PRIMARY')}",
+        f"- **Bar Threshold:** `{res['bar_ascii']}` ({th.get('status')})",
+        f"- **Kumulatif Omzet:** Rp{th.get('cumulative_gross_idr', '0')}",
+        f"- **Potential Claim:** Rp{res['summary'].get('potential_claim_idr', '0')}",
+        f"- **Input SHA-256:** `{res.get('input_sha256', '')}`",
+        "",
+        "| Finding ID | Tipe | Marketplace | Observed | Expected | Delta |",
+        "|:---|:---|:---|---:|---:|---:|",
+    ]
+    for f in res.get("findings", []):
+        lines.append(
+            f"| {f.get('finding_id')} | {f.get('type')} | {f.get('marketplace', '-')} | "
+            f"{f.get('observed_idr', '0')} | {f.get('expected_idr', '0')} | "
+            f"{f.get('delta_idr', '0')} |"
+        )
+    res["export_markdown"] = "\n".join(lines)
     return res

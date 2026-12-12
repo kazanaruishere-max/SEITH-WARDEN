@@ -3,117 +3,604 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SEITH-WARDEN v1.2 — Compliance Officer Workbench</title>
+<title>SEITH-WARDEN — Asisten Kepatuhan OJK &amp; Pajak Marketplace</title>
 <style>
-  :root{--bg:#f4f6f9;--card:#fff;--ink:#0f172a;--muted:#475569;--line:#cbd5e1;--pri:#1e3a8a;--hi:#b91c1c;--ok:#15803d;}
-  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);}
-  header{background:var(--pri);color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;}
-  header h1{margin:0;font-size:18px;letter-spacing:.3px;}
-  header span{font-size:12px;opacity:.9;}
-  main{max-width:1080px;margin:20px auto;padding:0 16px;}
-  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
-  .tab{padding:10px 16px;border:1px solid var(--line);background:var(--card);cursor:pointer;border-radius:6px;font-weight:600;}
-  .tab.active{background:var(--pri);color:#fff;border-color:var(--pri);}
-  .panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;}
-  .panel.active{display:block;}
-  textarea,input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:6px;font-family:monospace;font-size:13px;margin:8px 0;}
-  button.btn{background:var(--pri);color:#fff;border:0;padding:10px 18px;border-radius:6px;cursor:pointer;font-weight:600;margin-right:8px;}
-  button.btn-sec{background:#334155;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;}
-  button.btn-ok{background:var(--ok);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;}
-  button.btn-no{background:var(--hi);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;}
-  pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;font-size:12px;}
-  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;}
-  th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top;}
-  th{background:#f1f5f9;}
-  .note{font-size:12px;color:var(--muted);margin-top:6px;}
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --ink: #0f172a;
+    --muted: #334155;
+    --line: #cbd5e1;
+    --pri: #1d4ed8;
+    --pri-hover: #1e40af;
+    --hi-bg: #fef2f2;
+    --hi-ink: #991b1b;
+    --med-bg: #fffbeb;
+    --med-ink: #92400e;
+    --ok-bg: #f0fdf4;
+    --ok-ink: #166534;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .shell { display: flex; min-height: 100vh; }
+  aside.sidebar {
+    width: 272px;
+    flex-shrink: 0;
+    background: var(--surface-2);
+    border-right: 1px solid var(--line);
+    padding: 24px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+  .brand p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  nav.nav-list { display: flex; flex-direction: column; gap: 8px; }
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .nav-btn small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .nav-btn:hover { background: #e2e8f0; }
+  .nav-btn.active {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--pri);
+  }
+  .nav-btn:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--pri);
+    outline-offset: 2px;
+  }
+  .sidebar-meta {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .content { flex: 1; padding: 28px 32px; max-width: 1120px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel-head { margin-bottom: 18px; }
+  .panel-head h2 { margin: 0; font-size: 22px; font-weight: 700; }
+  .panel-head p { margin: 6px 0 0; color: var(--muted); max-width: 68ch; font-size: 14.5px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    margin-bottom: 18px;
+  }
+  .card-title { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  textarea, input[type="number"], select {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: var(--surface);
+    line-height: 1.5;
+  }
+  textarea { resize: vertical; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+  label.field span.hint { font-weight: 400; font-size: 12px; color: var(--muted); }
+  button.btn {
+    padding: 11px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--pri);
+    background: var(--pri);
+    color: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 150ms ease;
+  }
+  button.btn:hover { background: var(--pri-hover); }
+  button.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.btn-ghost {
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.btn-ghost:hover { background: var(--surface-2); }
+  button.btn-ok { background: var(--ok-ink); border: 1px solid var(--ok-ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  button.btn-no { background: var(--hi-ink); border: 1px solid var(--hi-ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .pill-high { background: var(--hi-bg); color: var(--hi-ink); border-color: #fecaca; }
+  .pill-med { background: var(--med-bg); color: var(--med-ink); border-color: #fde68a; }
+  .pill-ok { background: var(--ok-bg); color: var(--ok-ink); border-color: #bbf7d0; }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .kpi .lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; color: var(--ink); }
+  .notice {
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    margin-bottom: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .notice-warn { background: var(--med-bg); border-color: #fde68a; color: var(--med-ink); }
+  .notice-danger { background: var(--hi-bg); border-color: #fecaca; color: var(--hi-ink); }
+  .notice-ok { background: var(--ok-bg); border-color: #bbf7d0; color: var(--ok-ink); }
+  .bar-track {
+    width: 100%;
+    height: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+  .bar-fill { height: 100%; background: var(--ok-ink); transition: width 200ms ease; }
+  .bar-fill.warn { background: #d97706; }
+  .bar-fill.over { background: var(--hi-ink); }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; font-size: 12.5px; color: var(--muted); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .file-label {
+    display: inline-block;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .file-label:hover { background: var(--surface-2); }
+  .file-label input { display: none; }
+  details.tech-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--surface-2); font-size: 13px; }
+  details.tech-box summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  .tech-code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; margin-top: 8px; color: var(--ink); }
+  @media (max-width: 820px) {
+    .shell { flex-direction: column; }
+    aside.sidebar { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
+    .content { padding: 20px 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>SEITH-WARDEN — Compliance Officer Workbench</h1>
-  <span>Preliminary Advisory (HITL) | PMK 37/2025: PRIMARY_VERIFIED</span>
-</header>
-<main>
-  <div class="tabs">
-    <button class="tab active" onclick="openTab('sandbox', this)">1. Single-Clause Sandbox</button>
-    <button class="tab" onclick="openTab('batch', this)">2. Batch SOP Audit &amp; Export</button>
-    <button class="tab" onclick="openTab('seller', this)">3. Seller PPh 22 Guard</button>
-  </div>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>SEITH-WARDEN</h1>
+      <p>Asisten Kepatuhan OJK &amp; Pajak</p>
+    </div>
+    <nav class="nav-list" aria-label="Menu Utama">
+      <button class="nav-btn active" onclick="openTab('sandbox', this)">
+        1. Uji 1 Pasal SOP
+        <small>Cek cepat &amp; sembunyikan data pribadi</small>
+      </button>
+      <button class="nav-btn" onclick="openTab('batch', this)">
+        2. Periksa Dokumen SOP
+        <small>Audit banyak pasal &amp; unduh laporan</small>
+      </button>
+      <button class="nav-btn" onclick="openTab('seller', this)">
+        3. Cek Pajak Marketplace
+        <small>Rekonsiliasi PPh 22 &amp; batas Rp500 jt</small>
+      </button>
+    </nav>
+    <div class="sidebar-meta">
+      <div><b>Aturan Pajak:</b> <span class="pill pill-ok">Resmi Terverifikasi</span></div>
+      <div><b>Batas OJK:</b> Bunga 0,10%/hari &amp; Denda 100%</div>
+      <div>Hasil bersifat rekomendasi awal (keputusan akhir tetap di tim Anda).</div>
+    </div>
+  </aside>
 
-  <section id="sandbox" class="panel active">
-    <h2>Single-Clause Sandbox (Zero-Trust PII Redaction Proof)</h2>
-    <p class="note">Uji 1 klausul (maks. 1500 karakter). PII (NIK/Rekening/Email) diredaksi lokal sebelum analisis.</p>
-    <textarea id="sb-input" rows="4">Pasal 1: Peminjam NIK 3201011234560001 (a@fin.id) dikenakan bunga 0,25%/hari dan Lock Cap 100%.</textarea>
-    <button class="btn" onclick="runSandbox()">Jalankan Sandbox</button>
-    <div id="sb-out"></div>
-  </section>
+  <main class="content">
+    <!-- TAB 1: Single-Clause Sandbox -->
+    <section id="sandbox" class="panel active">
+      <div class="panel-head">
+        <h2>Uji 1 Pasal SOP (Single-Clause Sandbox)</h2>
+        <p>Ingin mencoba sistem tanpa mengunggah seluruh dokumen rahasia? Tempel 1 pasal saja di bawah ini. Data pribadi (NIK, nomor rekening, dan email) otomatis disembunyikan sebelum diperiksa.</p>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <span style="font-size:13px;font-weight:600;color:var(--muted);">Contoh cepat:</span>
+          <button class="btn-ghost" onclick="setSandboxPreset('breach')">Contoh Melanggar Batas + Ada NIK</button>
+          <button class="btn-ghost" onclick="setSandboxPreset('lock')">Contoh Denda 100% (Aman)</button>
+          <button class="btn-ghost" onclick="setSandboxPreset('ambig')">Contoh Kalimat Tidak Jelas</button>
+        </div>
+        <textarea id="sb-input" rows="4">Pasal 1: Peminjam NIK 3201011234560001 (a@fin.id) dikenakan bunga 0,25%/hari dan Lock Cap 100%.</textarea>
+        <div class="toolbar">
+          <button id="btn-sb" class="btn" onclick="runSandbox()">Periksa Pasal Ini</button>
+        </div>
+      </div>
+      <div id="sb-out"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 class="card-title" style="margin:0;">Catatan Keputusan Tim Hukum / Kepatuhan</h3>
+          <button class="btn-ghost" onclick="refreshHitl()">Perbarui</button>
+        </div>
+        <div id="hitl-log" style="margin-top:10px;color:var(--muted);font-size:13.5px;">Belum ada keputusan yang disimpan pada sesi ini.</div>
+      </div>
+    </section>
 
-  <section id="batch" class="panel">
-    <h2>Batch SOP Audit &amp; Side-by-Side Diff</h2>
-    <textarea id="bt-input" rows="6">Pasal 1: Bunga pinjaman 0,25%/hari merujuk SEOJK 10.
+    <!-- TAB 2: Batch SOP Audit -->
+    <section id="batch" class="panel">
+      <div class="panel-head">
+        <h2>Periksa Dokumen SOP &amp; Saran Perbaikan</h2>
+        <p>Unggah dokumen SOP atau muat contoh dokumen untuk melihat pasal mana yang melanggar aturan terbaru OJK beserta saran kalimat revisinya.</p>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="loadSample('sop', 'bt-input', 'bt-file-info')">Coba Contoh SOP (10 Pasal)</button>
+          <label class="file-label">Unggah File SOP (.txt / .md)<input type="file" accept=".txt,.md" onchange="readFileInto(this, 'bt-input', 'bt-file-info')"></label>
+          <select id="bt-filter" style="width:auto;" onchange="renderBatch()">
+            <option value="ALL">Tampilkan: Semua Pasal</option>
+            <option value="HIGH">Hanya Pelanggaran Berat</option>
+            <option value="MEDIUM">Hanya Rujukan Usang</option>
+            <option value="COMPLIANT">Hanya yang Sudah Patuh</option>
+          </select>
+        </div>
+        <div id="bt-file-info" style="font-size:12.5px;color:var(--muted);margin-bottom:6px;"></div>
+        <textarea id="bt-input" rows="6">Pasal 1: Bunga pinjaman 0,25%/hari merujuk SEOJK 10.
 Pasal 2: Lock Cap 100% dari pokok sesuai PADK 2026.</textarea>
-    <button class="btn" onclick="runBatch()">Audit SOP</button>
-    <button class="btn-sec" onclick="downloadExport('md')">Unduh .MD</button>
-    <button class="btn-sec" onclick="downloadExport('csv')">Unduh .CSV</button>
-    <div id="bt-out"></div>
-  </section>
+        <div class="toolbar">
+          <button id="btn-bt" class="btn" onclick="runBatch()">Periksa Semua Pasal</button>
+          <button class="btn-ghost" onclick="downloadExport('md')">Unduh Laporan (.MD)</button>
+          <button class="btn-ghost" onclick="downloadExport('csv')">Unduh Tabel Excel (.CSV)</button>
+        </div>
+      </div>
+      <div id="bt-out"></div>
+    </section>
 
-  <section id="seller" class="panel">
-    <h2>Seller Payout &amp; PPh 22 Guard (PMK 37/2025)</h2>
-    <textarea id="sg-input" rows="6" placeholder="Tempel CSV transaksi (order_id, ..., gross_invoice_value, ...)"></textarea>
-    <button class="btn" onclick="runSeller()">Audit CSV Seller</button>
-    <div id="sg-out"></div>
-  </section>
-</main>
+    <!-- TAB 3: Seller PPh 22 Guard -->
+    <section id="seller" class="panel">
+      <div class="panel-head">
+        <h2>Cek Potongan Pajak Marketplace (Seller PPh 22 Guard)</h2>
+        <p>Periksa apakah pemotongan pajak PPh 22 (0,5%) oleh marketplace sudah benar, cek posisi omzet terhadap batas bebas pajak Rp500 juta, dan hitung dana yang bisa diklaim kembali.</p>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <button class="btn-ghost" onclick="loadSample('seller', 'sg-input', 'sg-file-info')">Coba Data Contoh (66 Transaksi)</button>
+          <label class="file-label">Unggah Laporan Penjualan (.csv)<input type="file" accept=".csv,.txt" onchange="readFileInto(this, 'sg-input', 'sg-file-info')"></label>
+          <span id="sg-file-info" style="font-size:13px;color:var(--ok-ink);font-weight:600;"></span>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">Jenis Usaha Penjual
+            <select id="prof-type">
+              <option value="OP">Usaha Perorangan / UMKM</option>
+              <option value="BADAN">Perusahaan (PT / CV / Badan)</option>
+            </select>
+            <span class="hint">Perorangan mendapat bebas pajak s.d. omzet Rp500 juta/tahun.</span>
+          </label>
+          <label class="field">Status Surat Pernyataan Omzet
+            <select id="prof-stmt">
+              <option value="UNDER_500">Omzet Belum Melewati Rp500 Juta</option>
+              <option value="ABOVE_500">Omzet Sudah Melewati Rp500 Juta</option>
+            </select>
+            <span class="hint">Sesuai surat pernyataan yang diserahkan ke marketplace.</span>
+          </label>
+          <label class="field">Punya Surat Keterangan Bebas (SKB) Pajak?
+            <select id="prof-skb">
+              <option value="false">Tidak Punya</option>
+              <option value="true">Ya, Punya SKB Aktif</option>
+            </select>
+            <span class="hint">Jika punya SKB aktif, transaksi bebas dari pemotongan.</span>
+          </label>
+          <label class="field">Omzet dari Toko / Kanal Lain Tahun Ini (Rp)
+            <input id="prof-other" type="number" value="125000000" min="0" step="1000000">
+            <span class="hint">Digabungkan untuk menghitung batas Rp500 juta secara akurat.</span>
+          </label>
+        </div>
+
+        <details class="tech-box">
+          <summary>Lihat atau Tempel Isi CSV Transaksi Secara Manual</summary>
+          <textarea id="sg-input" rows="5" style="margin-top:8px;" placeholder="Tempel isi file CSV di sini atau gunakan tombol Unggah / Data Contoh di atas"></textarea>
+        </details>
+
+        <div class="toolbar" style="margin-top:14px;">
+          <button id="btn-sg" class="btn" onclick="runSeller()">Hitung &amp; Periksa Pajak</button>
+          <button class="btn-ghost" onclick="downloadSellerMd()">Unduh Ringkasan Laporan (.MD)</button>
+        </div>
+      </div>
+      <div id="sg-out"></div>
+    </section>
+  </main>
+</div>
+
 <script>
 let lastBatch = null;
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function openTab(id, el){
-  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+let lastSeller = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function fmtRp(v) { return 'Rp' + Number(v || 0).toLocaleString('id-ID'); }
+
+const STATUS_LABELS = {
+  HIGH: ['Pelanggaran Batas (Perlu Revisi)', 'pill-high'],
+  VIOLATION: ['Melebihi Batas Aturan OJK', 'pill-high'],
+  MEDIUM: ['Rujukan Aturan Sudah Usang', 'pill-med'],
+  PERLU_VERIFIKASI_MANUAL: ['Perlu Cek Manual (Angka Tidak Jelas)', 'pill-med'],
+  COMPLIANT: ['Sudah Patuh Aturan', 'pill-ok'],
+  APPROVED: ['Disetujui Tim Hukum', 'pill-ok'],
+  REJECTED: ['Ditolak (Minta Revisi Ulang)', 'pill-high'],
+  OVER_WITHHELD: ['Pajak Terlanjur Dipotong', 'pill-high'],
+  REFUND_PENDING: ['Potongan Masa Penundaan Belum Kembali', 'pill-high'],
+  THRESHOLD_CROSSED_NOTIFY_REQUIRED: ['Omzet Melewati Rp500 Juta (Wajib Lapor)', 'pill-med'],
+  DATA_QUALITY: ['Data Baris Tidak Lengkap / Salah Format', 'pill-med']
+};
+
+const FINDING_ACTIONS = {
+  OVER_WITHHELD: 'Ajukan pengembalian dana ke marketplace karena transaksi seharusnya bebas pajak.',
+  REFUND_PENDING: 'Tagih pengembalian potongan pajak masa penundaan sesuai PENG-46/PJ.09/2026.',
+  THRESHOLD_CROSSED_NOTIFY_REQUIRED: 'Kirim pemberitahuan omzet ke marketplace paling lambat akhir bulan.',
+  PERLU_VERIFIKASI_MANUAL: 'Periksa status pesanan retur/batal secara manual bersama tim keuangan.',
+  DATA_QUALITY: 'Lengkapi nomor pesanan atau perbaiki format nominal pada baris CSV sumber.'
+};
+
+function statusPill(code) {
+  const key = String(code || '').toUpperCase();
+  const hit = STATUS_LABELS[key];
+  if (hit) return '<span class="pill ' + hit[1] + '">' + esc(hit[0]) + '</span>';
+  return '<span class="pill">' + esc(key) + '</span>';
+}
+
+function openTab(id, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   el.classList.add('active');
 }
-async function post(url, body){
-  const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+
+async function post(url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
   return await r.json();
 }
-async function runSandbox(){
-  const d = await post('/api/sandbox',{clause_text:document.getElementById('sb-input').value});
-  if(d.status==='SANDBOX_LIMIT_EXCEEDED'||d.status==='ERROR'){
-    document.getElementById('sb-out').innerHTML = '<pre>'+esc(JSON.stringify(d,null,2))+'</pre>'; return;
+
+function setSandboxPreset(kind) {
+  const map = {
+    breach: 'Pasal 1: Peminjam NIK 3201011234560001 (a@fin.id) dikenakan bunga 0,25%/hari dan Lock Cap 100%.',
+    lock: 'Pasal 3: Total denda keterlambatan (Lock Cap) maksimal 100% dari pokok pinjaman.',
+    ambig: 'Pasal 5: Suku bunga pinjaman ditetapkan kompetitif mengikuti kondisi pasar.'
+  };
+  document.getElementById('sb-input').value = map[kind] || '';
+}
+
+async function loadSample(kind, targetId, infoId) {
+  const r = await fetch('/api/samples?kind=' + encodeURIComponent(kind));
+  const d = await r.json();
+  if (d.status === 'OK') {
+    document.getElementById(targetId).value = d.content;
+    const lines = d.content.trim().split('\n').length;
+    if (infoId) {
+      document.getElementById(infoId).textContent =
+        kind === 'seller'
+          ? 'Data contoh siap diperiksa (' + (lines - 1) + ' baris transaksi).'
+          : 'Contoh dokumen SOP siap diperiksa (' + lines + ' baris).';
+    }
   }
-  const diff = d.clause_diff || {};
-  const pp = d.privacy_proof || {};
-  document.getElementById('sb-out').innerHTML =
-    '<p><b>Status:</b> '+esc(d.status)+' | <b>PII Redacted:</b> '+esc(pp.pii_redacted_count)+' ('+esc((pp.redacted_types||[]).join(', '))+')</p>'+
-    '<table><tr><th>Klausul Lama (Tersanitasi)</th><th>Rekomendasi Revisi</th><th>Dasar Hukum</th><th>Approval</th></tr>'+
-    '<tr><td>'+esc(diff.original_clause)+'</td><td>'+esc(diff.revised_clause)+'</td><td>'+esc(diff.legal_basis)+'</td><td>'+esc(diff.approval_status)+'</td></tr></table>'+
-    '<p style="margin-top:10px"><button class="btn-ok" onclick="sendHitl(\'APPROVED\')">Approve Revisi</button> <button class="btn-no" onclick="sendHitl(\'REJECTED\')">Reject</button> <span id="hitl-res"></span></p>';
 }
-async function sendHitl(dec){
-  const d = await post('/api/hitl',{clause_id:'Sandbox-Clause',decision:dec,note:'UI review'});
-  document.getElementById('hitl-res').textContent = d.status + ': ' + d.decision + ' (' + d.recorded_at + ')';
+
+function readFileInto(input, targetId, infoId) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const val = e.target.result || '';
+    document.getElementById(targetId).value = val;
+    if (infoId) document.getElementById(infoId).textContent = 'File dimuat: ' + f.name;
+  };
+  reader.readAsText(f);
 }
-async function runBatch(){
-  lastBatch = await post('/api/sop-batch',{sop_text:document.getElementById('bt-input').value});
-  if(lastBatch.status==='ERROR'){document.getElementById('bt-out').innerHTML='<pre>'+esc(lastBatch.reason)+'</pre>';return;}
-  let rows = (lastBatch.items||[]).map(it=>'<tr><td>'+esc(it.clause_id)+'</td><td>'+esc(it.risk_level)+'</td><td>'+esc(it.diff.original_clause)+'</td><td>'+esc(it.diff.revised_clause)+'</td></tr>').join('');
-  document.getElementById('bt-out').innerHTML = '<p>Total: '+esc(lastBatch.total_clauses)+' | HIGH: '+esc(lastBatch.high_count)+' | MEDIUM: '+esc(lastBatch.medium_count)+'</p><table><tr><th>Pasal</th><th>Risiko</th><th>Lama</th><th>Revisi</th></tr>'+rows+'</table>';
+
+async function runSandbox() {
+  const btn = document.getElementById('btn-sb');
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa...';
+  try {
+    const d = await post('/api/sandbox', {clause_text: document.getElementById('sb-input').value});
+    if (d.status === 'SANDBOX_LIMIT_EXCEEDED' || d.status === 'ERROR') {
+      document.getElementById('sb-out').innerHTML =
+        '<div class="notice notice-warn"><b>Batas Uji Coba 1 Pasal:</b> ' + esc(d.reason) + '</div>';
+      return;
+    }
+    const diff = d.clause_diff || {};
+    const pp = d.privacy_proof || {};
+    const piiCount = pp.pii_redacted_count || 0;
+    const piiText = piiCount > 0
+      ? piiCount + ' data pribadi (' + (pp.redacted_types || []).join(', ') + ') disembunyikan otomatis'
+      : 'Tidak ditemukan data pribadi sensitif';
+    const approvalText = diff.approval_status === 'READY_FOR_LEGAL_APPROVAL'
+      ? 'Siap Ditinjau & Disetujui Tim Hukum'
+      : 'Perlu Peninjauan Manual';
+
+    document.getElementById('sb-out').innerHTML =
+      '<div class="card">' +
+      '<div class="kpi-row">' +
+      '<div class="kpi"><div class="lbl">Hasil Pemeriksaan</div><div class="val">' + statusPill(d.status) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Perlindungan Privasi</div><div class="val" style="font-size:14px;">' + esc(piiText) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Langkah Berikutnya</div><div class="val" style="font-size:14px;">' + esc(approvalText) + '</div></div>' +
+      '</div>' +
+      '<table><tr><th>Bunyi Pasal Saat Ini (Data Pribadi Disembunyikan)</th><th>Saran Perbaikan Sesuai Aturan</th><th>Dasar Hukum</th></tr>' +
+      '<tr><td>' + esc(diff.original_clause) + '</td><td>' + esc(diff.revised_clause) + '</td><td>' + esc(diff.legal_basis) + '</td></tr></table>' +
+      '<div class="toolbar" style="margin-top:14px;">' +
+      '<button class="btn-ok" onclick="sendHitl(\'Pasal Uji Coba\', \'APPROVED\')">Setujui Saran Perbaikan</button>' +
+      '<button class="btn-no" onclick="sendHitl(\'Pasal Uji Coba\', \'REJECTED\')">Tolak Saran</button>' +
+      '<span id="hitl-res" style="font-size:13px;color:var(--muted);"></span>' +
+      '</div></div>';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Periksa Pasal Ini';
+  }
 }
-function downloadExport(ext){
-  if(!lastBatch) return;
-  const content = ext==='md' ? lastBatch.export_markdown : lastBatch.export_csv;
+
+async function sendHitl(cid, dec) {
+  const d = await post('/api/hitl', {clause_id: cid, decision: dec, note: 'Tinjauan via Workbench'});
+  const el = document.getElementById('hitl-res');
+  if (el) el.textContent = 'Tersimpan (' + d.recorded_at + ')';
+  await refreshHitl();
+}
+
+async function refreshHitl() {
+  const r = await fetch('/api/hitl');
+  const d = await r.json();
+  const items = d.items || [];
+  if (!items.length) return;
+  document.getElementById('hitl-log').innerHTML =
+    '<table><tr><th>Waktu</th><th>Bagian</th><th>Keputusan</th><th>Catatan</th></tr>' +
+    items.map(x => '<tr><td>' + esc(x.recorded_at) + '</td><td>' + esc(x.clause_id) + '</td><td>' + statusPill(x.decision) + '</td><td>' + esc(x.note) + '</td></tr>').join('') +
+    '</table>';
+}
+
+async function runBatch() {
+  const btn = document.getElementById('btn-bt');
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa...';
+  try {
+    lastBatch = await post('/api/sop-batch', {sop_text: document.getElementById('bt-input').value});
+    renderBatch();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Periksa Semua Pasal';
+  }
+}
+
+function renderBatch() {
+  if (!lastBatch) return;
+  if (lastBatch.status === 'ERROR') {
+    document.getElementById('bt-out').innerHTML = '<div class="notice notice-warn">' + esc(lastBatch.reason) + '</div>';
+    return;
+  }
+  const f = document.getElementById('bt-filter').value;
+  const items = (lastBatch.items || []).filter(it => f === 'ALL' || it.risk_level === f);
+  const rows = items.map(it =>
+    '<tr><td><b>' + esc(it.clause_id) + '</b></td><td>' + statusPill(it.risk_level) + '</td><td>' +
+    esc(it.diff.original_clause) + '</td><td>' + esc(it.diff.revised_clause) + '</td><td>' + esc(it.diff.legal_basis) + '</td></tr>'
+  ).join('');
+  document.getElementById('bt-out').innerHTML =
+    '<div class="card"><div class="kpi-row">' +
+    '<div class="kpi"><div class="lbl">Total Pasal Diperiksa</div><div class="val">' + esc(lastBatch.total_clauses) + ' pasal</div></div>' +
+    '<div class="kpi"><div class="lbl">Pelanggaran Berat (Segera Revisi)</div><div class="val">' + esc(lastBatch.high_count) + ' pasal</div></div>' +
+    '<div class="kpi"><div class="lbl">Rujukan Aturan Usang</div><div class="val">' + esc(lastBatch.medium_count) + ' pasal</div></div>' +
+    '</div><table><tr><th>Pasal</th><th>Status</th><th>Bunyi Saat Ini</th><th>Saran Perbaikan</th><th>Dasar Hukum</th></tr>' +
+    (rows || '<tr><td colspan="5">Tidak ada pasal pada kategori filter ini.</td></tr>') + '</table></div>';
+}
+
+function downloadExport(ext) {
+  if (!lastBatch || lastBatch.status === 'ERROR') return;
+  const content = ext === 'md' ? lastBatch.export_markdown : lastBatch.export_csv;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content],{type:'text/plain'}));
-  a.download = 'seith_warden_audit.'+ext;
+  a.href = URL.createObjectURL(new Blob([content], {type: 'text/plain;charset=utf-8'}));
+  a.download = 'laporan_audit_sop.' + ext;
   a.click();
 }
-async function runSeller(){
-  const d = await post('/api/seller-audit',{csv_text:document.getElementById('sg-input').value});
-  if(d.status==='ERROR'){document.getElementById('sg-out').innerHTML='<pre>'+esc(d.reason)+'</pre>';return;}
-  const s = d.summary || {};
-  document.getElementById('sg-out').innerHTML = '<pre>'+esc((d.banners||[]).join(' '))+'\nBar: '+esc(d.bar_ascii)+'\nFindings: '+esc((d.findings||[]).length)+' | Potential Claim: Rp'+esc(s.potential_claim_idr)+'\nSHA-256: '+esc(d.input_sha256)+'</pre>';
+
+async function runSeller() {
+  const btn = document.getElementById('btn-sg');
+  btn.disabled = true;
+  btn.textContent = 'Menghitung...';
+  try {
+    const profile = {
+      taxpayer_type: document.getElementById('prof-type').value,
+      statement_status: document.getElementById('prof-stmt').value,
+      statement_date: '2026-09-15',
+      skb_valid: document.getElementById('prof-skb').value === 'true',
+      other_channel_ytd_gross: document.getElementById('prof-other').value || '0',
+      nik: '3201011234560001'
+    };
+    const d = await post('/api/seller-audit', {csv_text: document.getElementById('sg-input').value, profile});
+    lastSeller = d;
+    if (d.status === 'ERROR') {
+      document.getElementById('sg-out').innerHTML = '<div class="notice notice-danger">' + esc(d.reason) + '</div>';
+      return;
+    }
+    const s = d.summary || {};
+    const th = s.threshold || {};
+    const pct = parseFloat(th.pct || '0');
+    const barCls = pct > 100 ? 'over' : (pct >= 80 ? 'warn' : '');
+    const thMsg = th.status === 'TERLAMPAUI'
+      ? 'Omzet sudah melewati batas Rp500 juta (' + esc(th.pct) + '%). Wajib lapor ke marketplace paling lambat ' + esc(th.notify_deadline || 'akhir bulan') + '.'
+      : 'Omzet saat ini berada pada ' + esc(th.pct) + '% dari batas bebas pajak Rp500 juta.';
+
+    const fRows = (d.findings || []).map(f => {
+      const act = FINDING_ACTIONS[f.type] || 'Tinjau detail transaksi terkait.';
+      return '<tr><td>' + statusPill(f.type) + '</td><td>' + esc(f.marketplace || '-') + '</td>' +
+        '<td class="num">' + esc((f.order_ids || []).length) + '</td>' +
+        '<td class="num">' + esc(fmtRp(f.observed_idr)) + '</td>' +
+        '<td class="num">' + esc(fmtRp(f.expected_idr)) + '</td>' +
+        '<td class="num"><b>' + esc(fmtRp(f.delta_idr)) + '</b></td>' +
+        '<td>' + esc(act) + '</td></tr>';
+    }).join('');
+
+    document.getElementById('sg-out').innerHTML =
+      '<div class="card">' +
+      ((d.banners || []).length ? '<div class="notice notice-warn"><b>Catatan Data:</b> Anda sedang memeriksa menggunakan data contoh (simulasi).</div>' : '') +
+      '<div class="kpi-row">' +
+      '<div class="kpi"><div class="lbl">Total Omzet Gabungan</div><div class="val">' + esc(fmtRp(th.cumulative_gross_idr)) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Posisi Terhadap Batas Rp500 Juta</div><div class="val">' + esc(th.pct) + '%</div></div>' +
+      '<div class="kpi"><div class="lbl">Masalah Ditemukan</div><div class="val">' + esc((d.findings || []).length) + ' temuan</div></div>' +
+      '<div class="kpi"><div class="lbl">Dana Bisa Diklaim Kembali</div><div class="val" style="color:var(--ok-ink);">' + esc(fmtRp(s.potential_claim_idr)) + '</div></div>' +
+      '</div>' +
+      '<div class="notice ' + (pct > 100 ? 'notice-danger' : 'notice-ok') + '">' + thMsg + '</div>' +
+      '<div class="bar-track"><div class="bar-fill ' + barCls + '" style="width:' + Math.min(pct, 100) + '%"></div></div>' +
+      '<table><tr><th>Masalah yang Ditemukan</th><th>Platform</th><th>Pesanan</th><th>Pajak Dipotong</th><th>Seharusnya</th><th>Bisa Diklaim</th><th>Saran Tindakan</th></tr>' +
+      (fRows || '<tr><td colspan="7">Tidak ditemukan selisih atau pelanggaran pemotongan pajak.</td></tr>') + '</table>' +
+      '<details class="tech-box"><summary>Detail Teknis &amp; Bukti Keaslian File (untuk Tim IT / Auditor)</summary>' +
+      '<div class="tech-code">Bar ASCII: ' + esc(d.bar_ascii) + '\nSidik Jari File (SHA-256): ' + esc(d.input_sha256) + '</div></details>' +
+      '</div>';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Hitung & Periksa Pajak';
+  }
+}
+
+function downloadSellerMd() {
+  if (!lastSeller || !lastSeller.export_markdown) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lastSeller.export_markdown], {type: 'text/markdown;charset=utf-8'}));
+  a.download = 'laporan_pajak_seller.md';
+  a.click();
 }
 </script>
 </body>

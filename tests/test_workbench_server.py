@@ -88,6 +88,25 @@ class TestWorkbenchServer(unittest.TestCase):
         self.assertEqual(data["summary"]["potential_claim_idr"], "70000")
         self.assertEqual(data["summary"]["threshold"]["pct"], "106.60")
         self.assertIn("+6.60% OVERFLOW", data["bar_ascii"])
+        self.assertIn("Laporan Rekonsiliasi PPh 22 Seller", data["export_markdown"])
+
+    def test_get_samples_and_hitl_history(self):
+        with urllib.request.urlopen(f"{self.base}/api/samples?kind=sop", timeout=5) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(d["status"], "OK")
+            self.assertIn("Pasal 1", d["content"])
+        with urllib.request.urlopen(f"{self.base}/api/samples?kind=seller", timeout=5) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(d["status"], "OK")
+            self.assertIn("ORD-2026-080", d["content"])
+        _post_json(
+            f"{self.base}/api/hitl",
+            {"clause_id": "Pasal 3", "decision": "REJECTED", "note": "Perlu revisi"},
+        )
+        with urllib.request.urlopen(f"{self.base}/api/hitl", timeout=5) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(d["status"], "OK")
+            self.assertTrue(len(d["items"]) >= 1)
 
 
 if __name__ == "__main__":
