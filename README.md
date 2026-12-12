@@ -17,7 +17,7 @@
 
 ## Daftar Isi | Table of Contents
 
-1. [Ringkasan Eksekutif](#ringkasan-eksekutif--executive-summary) · 2. [Masalah](#masalah--problem) · 3. [Solusi & Modul](#solusi--solution) · 4. [Arsitektur](#arsitektur--architecture) · 5. [Tumpukan Teknologi](#tumpukan-teknologi--tech-stack) · 6. [Struktur Repositori](#struktur-repositori--repository-structure) · 7. [Flow](#flow) · 8. [Data & Oracle](#data--oracle) · 9. [Keamanan](#keamanan--security) · 10. [Mulai Cepat](#mulai-cepat--quick-start) · 11. [Verifikasi](#verifikasi--verification) · 12. [Dokumentasi](#dokumentasi--docs) · 13. [Tata Kelola](#tata-kelola--governance) · 14. [Peta Jalan](#peta-jalan--roadmap) · 15. [Pengumpulan](#pengumpulan--submission)
+1. [Ringkasan Eksekutif](#ringkasan-eksekutif--executive-summary) · 2. [Nilai B2B & Perbandingan](#keunggulan-unik--nilai-bisnis-b2b--why-seith-warden--b2b-value) · 3. [Masalah](#masalah--problem) · 4. [Solusi & Modul](#solusi--solution) · 5. [Arsitektur](#arsitektur--architecture) · 6. [Tumpukan Teknologi](#tumpukan-teknologi--tech-stack) · 7. [Struktur Repositori](#struktur-repositori--repository-structure) · 8. [Flow](#flow) · 9. [Data & Oracle](#data--oracle) · 10. [Keamanan](#keamanan--security) · 11. [Mulai Cepat](#mulai-cepat--quick-start) · 12. [Verifikasi](#verifikasi--verification) · 13. [Dokumentasi](#dokumentasi--docs) · 14. [Tata Kelola](#tata-kelola--governance) · 15. [Peta Jalan](#peta-jalan--roadmap) · 16. [Pengumpulan](#pengumpulan--submission)
 
 ---
 
@@ -30,6 +30,40 @@
 **Hipotesis monetisasi (belum divalidasi) / Monetization hypothesis (unvalidated):**
 **ID:** B2B SaaS untuk tim compliance tanpa retainer konsultan. Belum diuji willingness-to-pay; harga ditetapkan setelah pilot.
 **EN:** B2B SaaS for compliance teams without consultant retainers. Willingness-to-pay not yet tested; pricing after pilot.
+
+---
+
+## Keunggulan Unik & Nilai Bisnis B2B | Why SEITH-WARDEN & B2B Value
+
+### Apa yang Membuat SEITH-WARDEN Berbeda?
+
+1. **Kalkulasi Hukum di Kode `Decimal`, Bukan Tebakan LLM:** Mayoritas alat AI generik menyerahkan pembacaan angka dan batas aturan ke LLM, yang rawan berubah-ubah (*drift*) antar eksekusi. Pada benchmark internal (`docs/benchmark_report.md`), mesin deterministik SEITH-WARDEN lulus `13/13` dalam `0,632 ms` tanpa variansi, sedangkan LLM mengalami ketidakkonsistenan pada `S06` dan kesalahan klasifikasi pada `S04`. AI hanya dipakai untuk narasi dan draf revisi, diawasi oleh `NumericConsistencyValidator`.
+2. **Terikat Langsung ke Regulasi Indonesia (`PRIMARY_VERIFIED`):** Bukan sekadar *prompt* umum — aturan OJK (`PADK 2026` bunga `0,10%/hari` & `Lock Cap 100%`) dan pajak marketplace (`PMK 37/2025` & `PENG-46/PJ.09/2026`) terikat hingga nomor pasal dan baris sumber resmi di `docs/sources/`.
+3. **Privasi Lokal Sebelum Keluar (*Zero-Trust Sandbox*):** Perusahaan dapat menguji sistem dengan 1 pasal saja (*Single-Clause Sandbox*) sementara NIK, nomor rekening, NPWP, email, dan nomor HP disamarkan secara lokal sebelum diproses lebih lanjut.
+
+### Keuntungan Nyata bagi Bisnis (B2B)
+
+- **Menekan Risiko Sanksi & Pembekuan Izin OJK:** Mendeteksi rujukan pasal usang (`SEOJK` → `PADK`) dan pelanggaran batas bunga/denda sebelum menjadi temuan audit resmi.
+- **Melindungi Arus Kas Perusahaan/Merchant:** Menemukan pemotongan PPh 22 yang seharusnya bebas (`OVER_WITHHELD`), dana masa penundaan yang belum dikembalikan (`REFUND_PENDING`), serta memberi peringatan dini sebelum omzet lintas-kanal melewati batas `Rp500 juta`.
+- **Mempercepat Siklus Persetujuan Legal:** Menyajikan perbandingan berdampingan (*Bunyi Pasal Saat Ini vs Saran Perbaikan*), tombol persetujuan *Human-in-the-Loop* (HITL), dan ekspor siap rapat dalam format **Word (`.DOC`), Teks Rapi (`.TXT`), Excel (`.CSV`), dan `PDF`**.
+- **Siap Diperiksa Auditor:** Setiap berkas CSV memiliki sidik jari `SHA-256`, identitas seller dipseudonimkan (`HMAC`), dan tidak ada keputusan hukum otomatis sepihak (*Preliminary Advisory*).
+
+### Perbandingan dengan Alternatif Lain | Comparison Matrix
+
+| Aspek | Audit Manual / Spreadsheet | Chatbot AI Generik (LLM Polos) | Software GRC / Konsultan Umum | **SEITH-WARDEN v1.2** |
+|:---|:---|:---|:---|:---|
+| **Akurasi Angka & Ambang** | Rentan salah ketik / rumus | Rawan halusinasi & drift antar run | Akurat, namun proses lambat / mahal | **100% `Decimal` deterministik (`13/13`, `<1 ms`)** |
+| **Aturan Lokal (OJK PADK & PMK 37)** | Harus baca & update manual | Sering mencampur aturan lama/baru | Umumnya generik / butuh kustomisasi | **Terikat pasal & baris resmi (`PRIMARY_VERIFIED`)** |
+| **Privasi Data Sensitif** | Aman di lokal, tapi lambat | Risiko dokumen internal & PII keluar | Bervariasi per vendor | **Redaksi PII lokal + Sandbox 1 pasal** |
+| **Output Siap Kerja Tim** | Harus susun laporan manual | Teks bebas, format tidak konsisten | Laporan formal (siklus mingguan) | **Side-by-Side Diff + Ekspor `.DOC`/`.TXT`/`.CSV`/`PDF`** |
+| **Kendali Keputusan (HITL)** | Penuh di manusia | Tanpa jejak audit formal | Review manual berulang | **HITL Approve/Reject + Log + `SHA-256`** |
+
+### Dampak bagi Karyawan & Tim Internal | Impact on Employees
+
+- **Tim Kepatuhan (*Compliance Officer*):** Tidak perlu lagi menyisir ratusan halaman SOP atau puluhan ribu baris transaksi secara manual hanya untuk mencari kode pasal usang atau selisih pajak kecil.
+- **Tim Hukum (*Legal Counsel*):** Langsung menerima draf perbandingan berdampingan beserta dasar hukumnya, sehingga waktu tim difokuskan pada peninjauan substansi dan persetujuan akhir.
+- **Tim Keuangan & Pajak (*Finance / Tax*):** Mendapat daftar transaksi bermasalah lengkap dengan nominal selisih dan saran tindakan penagihan/pelaporan ke *marketplace*, mengurangi beban rekonsiliasi akhir bulan.
+- **Tim Operasional & Pemilik Usaha:** Mengurangi stres akibat ketakutan salah hitung ambang omzet lintas toko dan mempercepat koordinasi antar divisi dengan satu sumber laporan yang sama.
 
 ---
 
