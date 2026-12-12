@@ -11,7 +11,7 @@
 > **Free Stack EN:** Same — Langflow `:7860` + deterministic Python stdlib + Google Sheets API, zero paid infra for MVP.
 > **Integrasi / Integration:** Langflow MCP `streamablehttp :7860` + IBM Bob (formalitas, protocol identik dengan opencode). Lihat `docs/assets/bob-integration.md` (PDF Hal 21, 30).
 
-![Build](https://img.shields.io/badge/build-verify.ps1%20GREEN-brightgreen) ![Tests](https://img.shields.io/badge/tests-57%20PASS-brightgreen) ![Graph](https://img.shields.io/badge/graph-10v13e%20%7C%2010v14e%20OK-blue) ![Oracle](https://img.shields.io/badge/oracle-533jt%20106.60%25%20%7C%2070k-blue) ![License](https://img.shields.io/badge/license-source--available-lightgrey)
+![Build](https://img.shields.io/badge/build-verify.ps1%20GREEN-brightgreen) ![Tests](https://img.shields.io/badge/tests-59%20PASS-brightgreen) ![Graph](https://img.shields.io/badge/graph-10v13e%20%7C%2010v14e%20OK-blue) ![Oracle](https://img.shields.io/badge/oracle-533jt%20106.60%25%20%7C%2070k-blue) ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 ---
 
@@ -389,3 +389,9 @@ Branch `main` protected. `handoff/NN-topic` dari `main` + worktree `../warden-wt
 ## Referensi Cepat | Quick Links
 
 `AGENTS.md` · `docs/arsitektur.md` · `docs/security.md` · `docs/CONTEXT.md` · `docs/setup.md` · `docs/setup_seller_guard_sheets.md` · `docs/prd.md` · `docs/AGENTS.local.md` · `flows/seith_warden_flow.json` (4DCB) · `flows/seith_warden_seller_guard.json` (4621) · `data/sop_dummy/sales_export_dummy.csv` (66, 4deb) · `tests/fixtures/ORACLE_manual_2026-11-01.md`
+
+---
+
+## Lisensi | License
+
+Dilisensikan di bawah **Apache License 2.0** — lihat [LICENSE](LICENSE) dan [NOTICE](NOTICE).
