@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEITH-WARDEN v1.2 — Compliance Officer Workbench</title>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#0f172a;--muted:#475569;--line:#cbd5e1;--pri:#1e3a8a;--hi:#b91c1c;--ok:#15803d;}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);}
+  header{background:var(--pri);color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;}
+  header h1{margin:0;font-size:18px;letter-spacing:.3px;}
+  header span{font-size:12px;opacity:.9;}
+  main{max-width:1080px;margin:20px auto;padding:0 16px;}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab{padding:10px 16px;border:1px solid var(--line);background:var(--card);cursor:pointer;border-radius:6px;font-weight:600;}
+  .tab.active{background:var(--pri);color:#fff;border-color:var(--pri);}
+  .panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;}
+  .panel.active{display:block;}
+  textarea,input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:6px;font-family:monospace;font-size:13px;margin:8px 0;}
+  button.btn{background:var(--pri);color:#fff;border:0;padding:10px 18px;border-radius:6px;cursor:pointer;font-weight:600;margin-right:8px;}
+  button.btn-sec{background:#334155;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;}
+  button.btn-ok{background:var(--ok);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;}
+  button.btn-no{background:var(--hi);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;}
+  pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;font-size:12px;}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top;}
+  th{background:#f1f5f9;}
+  .note{font-size:12px;color:var(--muted);margin-top:6px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>SEITH-WARDEN — Compliance Officer Workbench</h1>
+  <span>Preliminary Advisory (HITL) | PMK 37/2025: PRIMARY_VERIFIED</span>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab active" onclick="openTab('sandbox', this)">1. Single-Clause Sandbox</button>
+    <button class="tab" onclick="openTab('batch', this)">2. Batch SOP Audit &amp; Export</button>
+    <button class="tab" onclick="openTab('seller', this)">3. Seller PPh 22 Guard</button>
+  </div>
+
+  <section id="sandbox" class="panel active">
+    <h2>Single-Clause Sandbox (Zero-Trust PII Redaction Proof)</h2>
+    <p class="note">Uji 1 klausul (maks. 1500 karakter). PII (NIK/Rekening/Email) diredaksi lokal sebelum analisis.</p>
+    <textarea id="sb-input" rows="4">Pasal 1: Peminjam NIK 3201011234560001 (a@fin.id) dikenakan bunga 0,25%/hari dan Lock Cap 100%.</textarea>
+    <button class="btn" onclick="runSandbox()">Jalankan Sandbox</button>
+    <div id="sb-out"></div>
+  </section>
+
+  <section id="batch" class="panel">
+    <h2>Batch SOP Audit &amp; Side-by-Side Diff</h2>
+    <textarea id="bt-input" rows="6">Pasal 1: Bunga pinjaman 0,25%/hari merujuk SEOJK 10.
+Pasal 2: Lock Cap 100% dari pokok sesuai PADK 2026.</textarea>
+    <button class="btn" onclick="runBatch()">Audit SOP</button>
+    <button class="btn-sec" onclick="downloadExport('md')">Unduh .MD</button>
+    <button class="btn-sec" onclick="downloadExport('csv')">Unduh .CSV</button>
+    <div id="bt-out"></div>
+  </section>
+
+  <section id="seller" class="panel">
+    <h2>Seller Payout &amp; PPh 22 Guard (PMK 37/2025)</h2>
+    <textarea id="sg-input" rows="6" placeholder="Tempel CSV transaksi (order_id, ..., gross_invoice_value, ...)"></textarea>
+    <button class="btn" onclick="runSeller()">Audit CSV Seller</button>
+    <div id="sg-out"></div>
+  </section>
+</main>
+<script>
+let lastBatch = null;
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function openTab(id, el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+async function post(url, body){
+  const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return await r.json();
+}
+async function runSandbox(){
+  const d = await post('/api/sandbox',{clause_text:document.getElementById('sb-input').value});
+  if(d.status==='SANDBOX_LIMIT_EXCEEDED'||d.status==='ERROR'){
+    document.getElementById('sb-out').innerHTML = '<pre>'+esc(JSON.stringify(d,null,2))+'</pre>'; return;
+  }
+  const diff = d.clause_diff || {};
+  const pp = d.privacy_proof || {};
+  document.getElementById('sb-out').innerHTML =
+    '<p><b>Status:</b> '+esc(d.status)+' | <b>PII Redacted:</b> '+esc(pp.pii_redacted_count)+' ('+esc((pp.redacted_types||[]).join(', '))+')</p>'+
+    '<table><tr><th>Klausul Lama (Tersanitasi)</th><th>Rekomendasi Revisi</th><th>Dasar Hukum</th><th>Approval</th></tr>'+
+    '<tr><td>'+esc(diff.original_clause)+'</td><td>'+esc(diff.revised_clause)+'</td><td>'+esc(diff.legal_basis)+'</td><td>'+esc(diff.approval_status)+'</td></tr></table>'+
+    '<p style="margin-top:10px"><button class="btn-ok" onclick="sendHitl(\'APPROVED\')">Approve Revisi</button> <button class="btn-no" onclick="sendHitl(\'REJECTED\')">Reject</button> <span id="hitl-res"></span></p>';
+}
+async function sendHitl(dec){
+  const d = await post('/api/hitl',{clause_id:'Sandbox-Clause',decision:dec,note:'UI review'});
+  document.getElementById('hitl-res').textContent = d.status + ': ' + d.decision + ' (' + d.recorded_at + ')';
+}
+async function runBatch(){
+  lastBatch = await post('/api/sop-batch',{sop_text:document.getElementById('bt-input').value});
+  if(lastBatch.status==='ERROR'){document.getElementById('bt-out').innerHTML='<pre>'+esc(lastBatch.reason)+'</pre>';return;}
+  let rows = (lastBatch.items||[]).map(it=>'<tr><td>'+esc(it.clause_id)+'</td><td>'+esc(it.risk_level)+'</td><td>'+esc(it.diff.original_clause)+'</td><td>'+esc(it.diff.revised_clause)+'</td></tr>').join('');
+  document.getElementById('bt-out').innerHTML = '<p>Total: '+esc(lastBatch.total_clauses)+' | HIGH: '+esc(lastBatch.high_count)+' | MEDIUM: '+esc(lastBatch.medium_count)+'</p><table><tr><th>Pasal</th><th>Risiko</th><th>Lama</th><th>Revisi</th></tr>'+rows+'</table>';
+}
+function downloadExport(ext){
+  if(!lastBatch) return;
+  const content = ext==='md' ? lastBatch.export_markdown : lastBatch.export_csv;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content],{type:'text/plain'}));
+  a.download = 'seith_warden_audit.'+ext;
+  a.click();
+}
+async function runSeller(){
+  const d = await post('/api/seller-audit',{csv_text:document.getElementById('sg-input').value});
+  if(d.status==='ERROR'){document.getElementById('sg-out').innerHTML='<pre>'+esc(d.reason)+'</pre>';return;}
+  const s = d.summary || {};
+  document.getElementById('sg-out').innerHTML = '<pre>'+esc((d.banners||[]).join(' '))+'\nBar: '+esc(d.bar_ascii)+'\nFindings: '+esc((d.findings||[]).length)+' | Potential Claim: Rp'+esc(s.potential_claim_idr)+'\nSHA-256: '+esc(d.input_sha256)+'</pre>';
+}
+</script>
+</body>
+</html>

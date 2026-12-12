@@ -52,10 +52,10 @@ Target responden: Compliance Officer, Tim Legal Fintech Lending (Pindar), Risk M
 
 **Tujuan:** Mengukur langsung apakah sistem mempercepat kerja tim kepatuhan dan membangun kepercayaan tanpa peninjauan manual berulang.
 
-**Skenario Uji Coba (3 Langkah):**
-1. **Uji Privasi (Sandbox 1 Klausul):** Minta responden menguji 1 klausul SOP melalui `tools/sandbox_preview.py` dan memeriksa `privacy_proof` (redaksi NIK/email lokal).
-2. **Uji Persetujuan (Side-by-Side Diff):** Minta responden meninjau tabel perbandingan klausul lama vs rekomendasi revisi (`tools/clause_diff.py`) dan menilai kelayakan `READY_FOR_LEGAL_APPROVAL`.
-3. **Uji Rekonsiliasi (Seller Guard):** Minta responden memeriksa laporan Seller Guard (Bar Threshold + `potential_claim` + Google Sheets 11 kolom) dan mencocokkan angka dengan *evidence table*.
+**Skenario Uji Coba via Compliance Officer Workbench (`uv run python tools/workbench_server.py` → `http://127.0.0.1:8765`):**
+1. **Tab 1 — Uji Privasi (Sandbox 1 Klausul):** Minta responden menempel 1 klausul SOP pada Tab 1 dan memeriksa `PII Redacted` (redaksi NIK/email lokal sebelum analisis).
+2. **Tab 1 & 2 — Uji Persetujuan (Side-by-Side Diff & Export):** Minta responden meninjau tabel perbandingan klausul lama vs rekomendasi revisi, mengklik `Approve Revisi` (HITL), serta mengunduh laporan `.md`/`.csv` pada Tab 2.
+3. **Tab 3 — Uji Rekonsiliasi (Seller Guard):** Minta responden menempel CSV transaksi pada Tab 3 dan memeriksa `Bar Threshold`, jumlah temuan, `Potential Claim`, serta hash `SHA-256`.
 
 **Metrik yang Dicatat:**
 - Durasi tinjau manual vs durasi dengan SEITH-WARDEN (ukur dengan *stopwatch* / log waktu nyata).

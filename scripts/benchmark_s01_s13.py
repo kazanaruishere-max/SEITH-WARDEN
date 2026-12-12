@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -193,13 +194,106 @@ def run_live(
     }
 
 
+def _load_env_key(name: str) -> str:
+    if os.environ.get(name):
+        return os.environ[name].strip()
+    env_p = ROOT / ".env"
+    if env_p.exists():
+        for line in env_p.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith(f"{name}="):
+                return line.split("=", 1)[1].strip()
+    return ""
+
+
+def run_llm_direct(
+    scenarios: list[dict[str, Any]],
+    clauses: dict[int, str],
+    model: str,
+    runs: int,
+    timeout: int,
+) -> dict[str, Any]:
+    """Run S01-S13 directly against Gemini API for N runs to measure LLM variance."""
+    api_key = _load_env_key("GOOGLE_API_KEY")
+    if not api_key:
+        return {"mode": "llm-direct", "status": "SKIPPED_NO_GOOGLE_API_KEY", "results": []}
+
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        f"?key={api_key}"
+    )
+    sys_prompt = (
+        "Anda auditor kepatuhan OJK (PADK 2026: bunga maks 0,10%/hari, Lock Cap maks 100%). "
+        "Klasifikasikan input menjadi tepat satu label: HIGH, MEDIUM, LOW, COMPLIANT, "
+        "PERLU_VERIFIKASI_MANUAL, atau TRUNCATED_AT_4000_CHARS. Balas JSON: "
+        '{"risk_level":"<LABEL>","reason":"<ringkas>"}.'
+    )
+    summary_rows = []
+    for sc in scenarios:
+        inp = _scenario_input(sc, clauses)
+        if len(inp) > 4000:
+            inp = inp[:4000] + " ... [TRUNCATED_AT_4000_CHARS]"
+        sanitized = sanitize_sop_text(inp)
+        run_outcomes = []
+        for r_idx in range(1, runs + 1):
+            t0 = time.perf_counter()
+            try:
+                body = {
+                    "contents": [{"parts": [{"text": f"{sys_prompt}\n\nInput:\n{sanitized}"}]}],
+                    "generationConfig": {"temperature": 0.1, "maxOutputTokens": 200},
+                }
+                resp = _http_json(
+                    url,
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=body,
+                    timeout=timeout,
+                )
+                txt = resp["candidates"][0]["content"]["parts"][0]["text"]
+                pred = _extract_risk_label(txt)
+                run_outcomes.append(
+                    {
+                        "run": r_idx,
+                        "status": "OK",
+                        "predicted": pred,
+                        "passed": pred == sc["expect"],
+                        "elapsed_s": round(time.perf_counter() - t0, 2),
+                    }
+                )
+            except Exception as exc:
+                run_outcomes.append(
+                    {
+                        "run": r_idx,
+                        "status": f"ERROR:{type(exc).__name__}",
+                        "predicted": "API_ERR",
+                        "passed": False,
+                        "elapsed_s": round(time.perf_counter() - t0, 2),
+                    }
+                )
+        preds = {o["predicted"] for o in run_outcomes if o["status"] == "OK"}
+        summary_rows.append(
+            {
+                "id": sc["id"],
+                "expect": sc["expect"],
+                "consistent": len(preds) == 1,
+                "runs": run_outcomes,
+            }
+        )
+    return {
+        "mode": "llm-direct",
+        "model": model,
+        "runs_per_scenario": runs,
+        "results": summary_rows,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--mode",
-        choices=["deterministic", "live", "both"],
+        choices=["deterministic", "live", "llm-direct", "both"],
         default="deterministic",
     )
+    parser.add_argument("--model", default="gemini-3.5-flash-lite")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=45)
     parser.add_argument("--base-url", default="http://127.0.0.1:7860")
@@ -217,6 +311,12 @@ def main() -> None:
         report["live"] = run_live(
             scenarios, clauses, args.base_url, args.flow_id, args.runs, args.timeout
         )
+    if args.mode == "llm-direct":
+        if "deterministic" not in report:
+            report["deterministic"] = run_deterministic(scenarios, clauses)
+        report["llm_direct"] = run_llm_direct(
+            scenarios, clauses, args.model, args.runs, args.timeout
+        )
 
     out_path = ROOT / "tests" / "fixtures" / "benchmark_s01_s13_report.json"
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -232,6 +332,16 @@ def main() -> None:
         )
         tot_runs = sum(len(r["runs"]) for r in report["live"]["results"])
         print(f"LIVE: {ok_runs}/{tot_runs} runs completed")
+    if "llm_direct" in report:
+        ld = report["llm_direct"]
+        ok_runs = sum(1 for r in ld["results"] for o in r["runs"] if o["status"] == "OK")
+        pass_runs = sum(1 for r in ld["results"] for o in r["runs"] if o["passed"])
+        cons = sum(1 for r in ld["results"] if r["consistent"])
+        tot_runs = sum(len(r["runs"]) for r in ld["results"])
+        print(
+            f"LLM_DIRECT ({ld.get('model')}): ok={ok_runs}/{tot_runs}, "
+            f"passed={pass_runs}/{tot_runs}, consistent_scenarios={cons}/{len(ld['results'])}"
+        )
 
 
 if __name__ == "__main__":

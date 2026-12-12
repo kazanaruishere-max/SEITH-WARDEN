@@ -46,6 +46,10 @@ class TestEdgeCasesOracle(unittest.TestCase):
         self.assertEqual(res["summary"]["threshold"]["cumulative_gross_idr"], "500000000")
         self.assertEqual(res["summary"]["threshold"]["pct"], "100.00")
         self.assertEqual(res["summary"]["threshold"]["remaining_idr"], "0")
+        self.assertEqual(res["summary"]["threshold"]["status"], "MENDEKATI")
+        self.assertIsNone(res["summary"]["threshold"]["crossed_date"])
+        types = [f["type"] for f in res["findings"]]
+        self.assertNotIn("THRESHOLD_CROSSED_NOTIFY_REQUIRED", types)
 
     def test_sg_1_rupiah_below_threshold_499_999_999(self):
         csv = _build_csv([("ORD-E2", "2026-10-01", 499_999_999, 0)])

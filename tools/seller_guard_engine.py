@@ -161,7 +161,7 @@ class ThresholdGuard:
         ratio = cumulative_gross / self.threshold_idr * Decimal("100")
         pct = ratio.quantize(PCT_ROUND, ROUND_HALF_UP)
         status = "AMAN"
-        if pct >= Decimal("100"):
+        if cumulative_gross > self.threshold_idr:
             status = "TERLAMPAUI"
         elif pct >= Decimal("80"):
             status = "MENDEKATI"
@@ -172,7 +172,7 @@ class ThresholdGuard:
 
         for t in completed_txs:
             running_gross += t["gross_invoice_value"]
-            if running_gross >= self.threshold_idr and not crossed_date:
+            if running_gross > self.threshold_idr and not crossed_date:
                 crossed_date = t.get("payment_received_date")
                 if crossed_date:
                     try:
