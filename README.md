@@ -35,35 +35,41 @@
 
 ## Keunggulan Unik & Nilai Bisnis B2B | Why SEITH-WARDEN & B2B Value
 
-### Apa yang Membuat SEITH-WARDEN Berbeda?
+### Apa yang Membuat SEITH-WARDEN Berbeda? | Why SEITH-WARDEN Stands Out
 
-1. **Kalkulasi Hukum di Kode `Decimal`, Bukan Tebakan LLM:** Mayoritas alat AI generik menyerahkan pembacaan angka dan batas aturan ke LLM, yang rawan berubah-ubah (*drift*) antar eksekusi. Pada benchmark internal (`docs/benchmark_report.md`), mesin deterministik SEITH-WARDEN lulus `13/13` dalam `0,632 ms` tanpa variansi, sedangkan LLM mengalami ketidakkonsistenan pada `S06` dan kesalahan klasifikasi pada `S04`. AI hanya dipakai untuk narasi dan draf revisi, diawasi oleh `NumericConsistencyValidator`.
-2. **Terikat Langsung ke Regulasi Indonesia (`PRIMARY_VERIFIED`):** Bukan sekadar *prompt* umum — aturan OJK (`PADK 2026` bunga `0,10%/hari` & `Lock Cap 100%`) dan pajak marketplace (`PMK 37/2025` & `PENG-46/PJ.09/2026`) terikat hingga nomor pasal dan baris sumber resmi di `docs/sources/`.
-3. **Privasi Lokal Sebelum Keluar (*Zero-Trust Sandbox*):** Perusahaan dapat menguji sistem dengan 1 pasal saja (*Single-Clause Sandbox*) sementara NIK, nomor rekening, NPWP, email, dan nomor HP disamarkan secara lokal sebelum diproses lebih lanjut.
+1. **Kalkulasi Hukum di Kode `Decimal`, Bukan Tebakan LLM / Deterministic `Decimal` Math, Not LLM Guesses:**
+   - **ID:** Mayoritas alat AI generik menyerahkan pembacaan angka dan batas aturan ke LLM, yang rawan berubah-ubah (*drift*) antar eksekusi. Pada benchmark internal (`docs/benchmark_report.md`), mesin deterministik SEITH-WARDEN lulus `13/13` dalam `0,632 ms` tanpa variansi, sedangkan LLM mengalami ketidakkonsistenan pada `S06` dan kesalahan klasifikasi pada `S04`. AI hanya dipakai untuk narasi dan draf revisi, diawasi oleh `NumericConsistencyValidator`.
+   - **EN:** Generic AI tools rely on LLMs for numbers and rule thresholds, causing run-to-run drift. In our internal benchmark (`docs/benchmark_report.md`), SEITH-WARDEN's deterministic engine scored `13/13` in `0.632 ms` with zero variance, while the LLM drifted on `S06` and misclassified `S04`. LLMs are strictly scoped to narrative synthesis and draft revisions, guarded by `NumericConsistencyValidator`.
+2. **Terikat Langsung ke Regulasi Indonesia (`PRIMARY_VERIFIED`) / Grounded in Official Indonesian Regulations:**
+   - **ID:** Aturan OJK (`PADK 2026` bunga `0,10%/hari` & `Lock Cap 100%`) dan pajak marketplace (`PMK 37/2025` & `PENG-46/PJ.09/2026`) terikat hingga nomor pasal dan baris sumber resmi di `docs/sources/`.
+   - **EN:** OJK rules (`PADK 2026` `0.10%/day` & `100% Lock Cap`) and marketplace tax rules (`PMK 37/2025` & `PENG-46/PJ.09/2026`) are cited verbatim by article and line number in `docs/sources/`.
+3. **Privasi Lokal Sebelum Keluar (*Zero-Trust Sandbox*) / Local Privacy Before Any External Call:**
+   - **ID:** Perusahaan dapat menguji sistem dengan 1 pasal saja (*Single-Clause Sandbox*) sementara NIK, nomor rekening, NPWP, email, dan nomor HP disamarkan secara lokal sebelum diproses lebih lanjut.
+   - **EN:** Enterprises can trial the engine on a single clause (*Single-Clause Sandbox*) while NIK, bank accounts, NPWP, emails, and phone numbers are locally redacted prior to analysis.
 
-### Keuntungan Nyata bagi Bisnis (B2B)
+### Keuntungan Nyata bagi Bisnis (B2B) | Concrete B2B Value
 
-- **Menekan Risiko Sanksi & Pembekuan Izin OJK:** Mendeteksi rujukan pasal usang (`SEOJK` → `PADK`) dan pelanggaran batas bunga/denda sebelum menjadi temuan audit resmi.
-- **Melindungi Arus Kas Perusahaan/Merchant:** Menemukan pemotongan PPh 22 yang seharusnya bebas (`OVER_WITHHELD`), dana masa penundaan yang belum dikembalikan (`REFUND_PENDING`), serta memberi peringatan dini sebelum omzet lintas-kanal melewati batas `Rp500 juta`.
-- **Mempercepat Siklus Persetujuan Legal:** Menyajikan perbandingan berdampingan (*Bunyi Pasal Saat Ini vs Saran Perbaikan*), tombol persetujuan *Human-in-the-Loop* (HITL), dan ekspor siap rapat dalam format **Word (`.DOC`), Teks Rapi (`.TXT`), Excel (`.CSV`), dan `PDF`**.
-- **Siap Diperiksa Auditor:** Setiap berkas CSV memiliki sidik jari `SHA-256`, identitas seller dipseudonimkan (`HMAC`), dan tidak ada keputusan hukum otomatis sepihak (*Preliminary Advisory*).
+- **Menekan Risiko Sanksi & Pembekuan Izin OJK / Mitigate Regulatory Sanctions:** Deteksi dini rujukan pasal usang (`SEOJK` → `PADK`) dan pelanggaran batas bunga/denda sebelum audit resmi (*early detection before official OJK audits*).
+- **Melindungi Arus Kas / Protect Cashflow:** Menemukan pemotongan PPh 22 yang seharusnya bebas (`OVER_WITHHELD`), dana masa penundaan yang belum dikembalikan (`REFUND_PENDING`), serta peringatan dini sebelum omzet lintas-kanal melewati batas `Rp500 juta` (*early warning before crossing Rp500M*).
+- **Mempercepat Persetujuan Legal / Faster Legal Sign-Off:** Perbandingan berdampingan (*Side-by-Side Diff*), tombol persetujuan HITL, dan ekspor langsung ke **Word (`.DOC`), Teks Rapi (`.TXT`), Excel (`.CSV`), dan `PDF`**.
+- **Siap Diperiksa Auditor / Audit-Ready Trail:** Sidik jari file `SHA-256`, pseudonim `HMAC`, dan tanpa putusan hukum otomatis sepihak (*Preliminary Advisory*).
 
 ### Perbandingan dengan Alternatif Lain | Comparison Matrix
 
-| Aspek | Audit Manual / Spreadsheet | Chatbot AI Generik (LLM Polos) | Software GRC / Konsultan Umum | **SEITH-WARDEN v1.2** |
+| Aspek / Aspect | Audit Manual / Spreadsheet | Chatbot AI Generik (Plain LLM) | Software GRC / Konsultan Umum | **SEITH-WARDEN v1.2** |
 |:---|:---|:---|:---|:---|
-| **Akurasi Angka & Ambang** | Rentan salah ketik / rumus | Rawan halusinasi & drift antar run | Akurat, namun proses lambat / mahal | **100% `Decimal` deterministik (`13/13`, `<1 ms`)** |
-| **Aturan Lokal (OJK PADK & PMK 37)** | Harus baca & update manual | Sering mencampur aturan lama/baru | Umumnya generik / butuh kustomisasi | **Terikat pasal & baris resmi (`PRIMARY_VERIFIED`)** |
-| **Privasi Data Sensitif** | Aman di lokal, tapi lambat | Risiko dokumen internal & PII keluar | Bervariasi per vendor | **Redaksi PII lokal + Sandbox 1 pasal** |
-| **Output Siap Kerja Tim** | Harus susun laporan manual | Teks bebas, format tidak konsisten | Laporan formal (siklus mingguan) | **Side-by-Side Diff + Ekspor `.DOC`/`.TXT`/`.CSV`/`PDF`** |
-| **Kendali Keputusan (HITL)** | Penuh di manusia | Tanpa jejak audit formal | Review manual berulang | **HITL Approve/Reject + Log + `SHA-256`** |
+| **Akurasi Angka / Numeric Precision** | Rentan salah rumus (*formula error*) | Rawan halusinasi & *drift* | Akurat, proses lambat | **100% `Decimal` deterministik (`13/13`, `<1 ms`)** |
+| **Aturan Lokal ID (`PADK` & `PMK 37`)** | Baca & update manual | Sering mencampur aturan lama/baru | Umumnya generik | **Terikat pasal & baris resmi (`PRIMARY_VERIFIED`)** |
+| **Privasi Data / Data Privacy** | Aman di lokal, lambat | Risiko dokumen & PII keluar | Bervariasi per vendor | **Redaksi PII lokal + Sandbox 1 pasal** |
+| **Output Siap Kerja / Work-Ready Output** | Susun laporan manual | Teks bebas, format acak | Siklus mingguan | **Side-by-Side Diff + Ekspor `.DOC`/`.TXT`/`.CSV`/`PDF`** |
+| **Kendali Manusia / HITL Control** | Penuh di manusia | Tanpa jejak audit formal | Review manual berulang | **HITL Approve/Reject + Log + `SHA-256`** |
 
-### Dampak bagi Karyawan & Tim Internal | Impact on Employees
+### Dampak bagi Karyawan & Tim Internal | Impact on Employees & Teams
 
-- **Tim Kepatuhan (*Compliance Officer*):** Tidak perlu lagi menyisir ratusan halaman SOP atau puluhan ribu baris transaksi secara manual hanya untuk mencari kode pasal usang atau selisih pajak kecil.
-- **Tim Hukum (*Legal Counsel*):** Langsung menerima draf perbandingan berdampingan beserta dasar hukumnya, sehingga waktu tim difokuskan pada peninjauan substansi dan persetujuan akhir.
-- **Tim Keuangan & Pajak (*Finance / Tax*):** Mendapat daftar transaksi bermasalah lengkap dengan nominal selisih dan saran tindakan penagihan/pelaporan ke *marketplace*, mengurangi beban rekonsiliasi akhir bulan.
-- **Tim Operasional & Pemilik Usaha:** Mengurangi stres akibat ketakutan salah hitung ambang omzet lintas toko dan mempercepat koordinasi antar divisi dengan satu sumber laporan yang sama.
+- **Tim Kepatuhan (*Compliance Officer*):** Mengurangi penyisiran manual ratusan halaman SOP dan puluhan ribu baris transaksi (*eliminates repetitive manual scanning*).
+- **Tim Hukum (*Legal Counsel*):** Menerima draf perbandingan berdampingan lengkap dengan dasar hukumnya untuk persetujuan cepat (*ready-to-review redlines*).
+- **Tim Keuangan & Pajak (*Finance / Tax*):** Mendapat daftar selisih pajak beserta saran tindakan penagihan/pelaporan ke marketplace (*actionable claim & filing list*).
+- **Tim Operasional & Pemilik Usaha:** Mencegah keterlambatan lapor omzet lintas toko dengan satu sumber laporan yang konsisten (*unified cross-channel visibility*).
 
 ---
 
@@ -274,37 +280,35 @@ uv run python tools/workbench_server.py  # → buka http://127.0.0.1:8765
 
 ### A. Uji Coba via Compliance Officer Workbench (`http://127.0.0.1:8765`)
 
-**Langkah 1 — Jalankan Workbench:**
+**Langkah 1 — Jalankan Workbench / Start Workbench:**
 ```powershell
 $env:SELLER_REF_KEY = "demo-secret-key-2026"
 uv run python tools/workbench_server.py
 ```
-Buka browser ke `http://127.0.0.1:8765`.
+Buka browser ke `http://127.0.0.1:8765` (*Open your browser to `http://127.0.0.1:8765`*).
 
-**Langkah 2 — Tab 1: Uji 1 Pasal SOP (Single-Clause Sandbox & HITL)**
-1. Pilih salah satu contoh cepat (*Contoh Melanggar Batas + Ada NIK* / *Contoh Denda 100% (Aman)* / *Contoh Kalimat Tidak Jelas*) atau tempel 1 pasal SOP.
-2. Klik **Periksa Pasal Ini** → periksa bukti redaksi PII lokal (*NIK/Email disembunyikan*), perbandingan **Bunyi Pasal Saat Ini vs Saran Perbaikan**, dan klik **Setujui Saran Perbaikan** / **Tolak Saran** untuk mencatat keputusan tim hukum.
+**Langkah 2 — Tab 1: Uji 1 Pasal SOP / Single-Clause Sandbox & HITL**
+- **ID:** Pilih contoh cepat atau tempel 1 pasal → klik **Periksa Pasal Ini** → periksa bukti redaksi PII lokal dan tabel perbandingan → klik **Setujui Saran Perbaikan** / **Tolak Saran**.
+- **EN:** Pick a preset or paste 1 clause → click **Periksa Pasal Ini** → inspect local PII redaction proof and *Side-by-Side Diff* → click **Approve / Reject** to log the legal decision.
 
 ![Single-Clause Sandbox & HITL](docs/assets/demo-workbench-sandbox.png)
 
-**Langkah 3 — Tab 2: Periksa Dokumen SOP & Ekspor Laporan**
-1. Klik **Coba Contoh SOP (10 Pasal)** atau **Unggah File SOP (`.txt` / `.md`)**.
-2. Klik **Periksa Semua Pasal** → tinjau tabel perbandingan berdampingan dan unduh hasilnya dalam format **Word (`.DOC`)**, **Teks Rapi (`.TXT`)**, **Excel (`.CSV`)**, atau **Cetak / Simpan PDF**.
+**Langkah 3 — Tab 2: Periksa Dokumen SOP / Batch SOP Audit & Export**
+- **ID:** Klik **Coba Contoh SOP (10 Pasal)** atau unggah `.txt`/`.md` → klik **Periksa Semua Pasal** → unduh hasil ke **Word (`.DOC`)**, **Teks (`.TXT`)**, **Excel (`.CSV`)**, atau **Cetak PDF**.
+- **EN:** Click **Coba Contoh SOP** or upload `.txt`/`.md` → click **Periksa Semua Pasal** → export results as **Word (`.DOC`)**, **Plain Text (`.TXT`)**, **Excel (`.CSV`)**, or **Print PDF**.
 
 ![Batch SOP Audit & Side-by-Side Diff](docs/assets/demo-workbench-batch.png)
 
-**Langkah 4 — Tab 3: Cek Potongan Pajak Marketplace (Seller PPh 22 Guard)**
-1. Klik **Coba Data Contoh (66 Transaksi)** atau **Unggah Laporan Penjualan (`.csv`)**.
-2. Sesuaikan profil usaha (*Jenis Usaha*, *Status Surat Pernyataan*, *SKB*, dan *Omzet Kanal Lain* dalam format `Rp`).
-3. Klik **Hitung & Periksa Pajak** → lihat total omzet gabungan (`Rp533.000.000`), posisi batas `Rp500` juta (`106,60%`), jumlah temuan (`10`), dana bisa diklaim (`Rp70.000`), serta saran tindakan per baris.
+**Langkah 4 — Tab 3: Cek Potongan Pajak Marketplace / Seller PPh 22 Guard**
+- **ID:** Klik **Coba Data Contoh (66 Transaksi)** atau unggah `.csv` → atur profil usaha & omzet kanal lain (`Rp`) → klik **Hitung & Periksa Pajak** untuk melihat `Rp533.000.000` (`106,60%`), `10` temuan, dan `Rp70.000` dana bisa diklaim.
+- **EN:** Load the 66-row sample or upload `.csv` → configure seller profile & other-channel revenue → click **Hitung & Periksa Pajak** to inspect `Rp533M` (`106.60%`), `10` findings, and `Rp70,000` claimable refund.
 
 ![Seller PPh 22 Guard Workbench](docs/assets/demo-workbench-seller.png)
 
 ### B. Uji Coba via Langflow Desktop Playground (`http://127.0.0.1:7860`)
 
-1. Pastikan `GOOGLE_API_KEY` aktif di Langflow *Settings → Model Providers* dan Global Variables (`SELLER_REF_KEY`, `SELLER_GUARD_SHEETS_URL`, `SELLER_GUARD_TOKEN`) sudah disetel.
-2. Buka **`SEITH-WARDEN Seller Guard (4621)`** → klik **Playground**, salin CSV 66 baris (`Get-Content data/sop_dummy/sales_export_dummy.csv -Raw | Set-Clipboard`), tempel (`Ctrl+V`) ke chat, dan kirim.
-3. Sistem menjalankan verifier deterministik `Decimal` + validasi angka LLM (`NumericConsistencyValidator`) + pencatatan langsung ke Google Sheets (`[SHEETS: LIVE HTTP 200 (3 rows sent)]`).
+- **ID:** Pastikan `GOOGLE_API_KEY` dan Global Variables (`SELLER_REF_KEY`, `SELLER_GUARD_SHEETS_URL`, `SELLER_GUARD_TOKEN`) aktif → buka **`SEITH-WARDEN Seller Guard (4621)`** → **Playground** → tempel CSV 66 baris (`Get-Content data/sop_dummy/sales_export_dummy.csv -Raw | Set-Clipboard`) untuk melihat output verifier `Decimal`, `NumericConsistencyValidator`, dan `[SHEETS: LIVE HTTP 200]`.
+- **EN:** Ensure `GOOGLE_API_KEY` and Global Variables are set → open **`SEITH-WARDEN Seller Guard (4621)`** → **Playground** → paste the 66-row CSV to observe deterministic `Decimal` verification, `NumericConsistencyValidator`, and live Google Sheets logging.
 
 ![Langflow Desktop Playground Seller Guard Live](docs/assets/demo-langflow-playground.png)
 
