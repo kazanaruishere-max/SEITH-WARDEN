@@ -41,6 +41,7 @@ def _exec_component(node_id: str):
     lfx_custom.Component = _Component
     lfx_io = types.ModuleType("lfx.io")
     lfx_io.MessageTextInput = _Input
+    lfx_io.SecretStrInput = _Input
     lfx_io.Output = _Output
     lfx_schema = types.ModuleType("lfx.schema")
     lfx_msg = types.ModuleType("lfx.schema.message")

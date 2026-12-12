@@ -263,12 +263,12 @@
           "width": 320
         },
         "position": {
-          "x": 50,
-          "y": 300
+          "x": 0,
+          "y": 320
         },
         "positionAbsolute": {
-          "x": -1510.6054210793818,
-          "y": -947.702056394023
+          "x": 0,
+          "y": 320
         },
         "selected": false,
         "type": "genericNode"
@@ -709,8 +709,8 @@
           "width": 320
         },
         "position": {
-          "x": 1200,
-          "y": -120
+          "x": 420,
+          "y": 760
         },
         "selected": false,
         "type": "genericNode"
@@ -818,7 +818,7 @@
         },
         "position": {
           "x": 420,
-          "y": 300
+          "y": 320
         },
         "selected": false,
         "type": "genericNode"
@@ -1557,12 +1557,12 @@
           "width": 320
         },
         "position": {
-          "x": 800,
-          "y": 150
+          "x": 860,
+          "y": 480
         },
         "positionAbsolute": {
-          "x": -715.1798010873374,
-          "y": -1342.256094001045
+          "x": 860,
+          "y": 480
         },
         "selected": false,
         "type": "genericNode"
@@ -1636,7 +1636,7 @@
                 "required": true,
                 "show": true,
                 "type": "code",
-                "value": "import json\nimport os\nimport re\nimport sys\nfrom decimal import Decimal, ROUND_HALF_UP\nfrom pathlib import Path\nfrom lfx.custom import Component\nfrom lfx.io import MessageTextInput, Output\nfrom lfx.schema.message import Message\n\n_DEFAULT_PROFILE = {\n    \"taxpayer_type\": \"OP\",\n    \"statement_status\": \"UNDER_500\",\n    \"statement_date\": \"2026-09-15\",\n    \"skb_valid\": False,\n    \"other_channel_ytd_gross\": \"125000000\",\n    \"nik\": \"3201011234560001\",\n}\n\n\ndef _find_repo_root() -> Path:\n    for cand in [Path.cwd(), Path(r\"C:\\Users\\Lenovo\\PROJECT\\SEITH - WARDEN\")]:\n        if (cand / \"tools\" / \"seller_guard_engine.py\").exists():\n            return cand\n    return Path.cwd()\n\n\nclass SellerDeterministicVerifierComponent(Component):\n    display_name = \"Seller Deterministic Verifier\"\n    description = \"Kalkulasi deterministik PPh22 0.5% (PMK 37) + Threshold M+1 + Bar ASCII capped + HMAC SellerRef fail-closed.\"\n    icon = \"calculator\"\n    name = \"SellerDeterministicVerifier\"\n    inputs = [\n        MessageTextInput(name=\"clause_text\", display_name=\"Sanitized CSV/Text\", info=\"Output dari PII Sanitizer.\", required=True),\n        MessageTextInput(name=\"seller_profile_json\", display_name=\"Seller Profile JSON (opsional)\", info=\"JSON profil seller dinamis; kosong pakai profil demo.\", required=False, value=\"\"),\n    ]\n    outputs = [Output(display_name=\"Verification Result\", name=\"verification_result\", method=\"verify\")]\n\n    def verify(self) -> Message:\n        inp = self.clause_text\n        text = inp.text if hasattr(inp, \"text\") else str(inp)\n        if text.startswith(\"ERROR: Header CSV tidak valid\"):\n            msg = Message(text=json.dumps({\"status\": \"ERROR\", \"reason\": text}, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n        clean = re.sub(r\"\\[INPUT_SHA256:[^\\]]+\\]\\n\", \"\", text).strip()\n        key = os.environ.get(\"SELLER_REF_KEY\", \"\")\n        if not key:\n            try:\n                key = self.variables.get(\"SELLER_REF_KEY\", \"\") if hasattr(self, \"variables\") and self.variables else \"\"\n            except Exception:\n                key = \"\"\n        if not key:\n            err = {\"status\": \"ERROR\", \"reason\": \"SELLER_REF_KEY tidak disetel (fail-closed). Set Global Variable Langflow SELLER_REF_KEY.\"}\n            msg = Message(text=json.dumps(err, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n        os.environ[\"SELLER_REF_KEY\"] = key\n        root = _find_repo_root()\n        if str(root) not in sys.path:\n            sys.path.insert(0, str(root))\n\n        cfg = {}\n        for cand in [root / \"tests\" / \"fixtures\" / \"config_demo.json\", root / \"data\" / \"kb\" / \"pmk37_config.json\"]:\n            if cand.exists():\n                try:\n                    j = json.loads(cand.read_text(encoding=\"utf-8\"))\n                    if cand.name == \"pmk37_config.json\" and j.get(\"status\") == \"UNVERIFIED\":\n                        continue\n                    cfg = j\n                    break\n                except Exception:\n                    pass\n        if not cfg:\n            cfg = {\"status\": \"UNVERIFIED\", \"effective_date\": None, \"threshold_idr\": \"500000000\"}\n\n        if clean.startswith(\"\\ufeff\"):\n            clean = clean.lstrip(\"\\ufeff\")\n        first = clean.splitlines()[0] if clean.splitlines() else \"\"\n        if \";\" in first and first.count(\";\") > first.count(\",\"):\n            clean = clean.replace(\";\", \",\")\n        header_line = clean.splitlines()[0].lower() if clean.splitlines() else \"\"\n        if \"order_id\" not in header_line or \"gross_invoice_value\" not in header_line:\n            err = {\"status\": \"ERROR\", \"reason\": \"Header CSV tidak valid - butuh 'order_id, gross_invoice_value' (case-insensitive, pemisah , atau ;).\"}\n            msg = Message(text=json.dumps(err, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n\n        raw_prof = getattr(self, \"seller_profile_json\", \"\") or \"\"\n        if isinstance(raw_prof, str) and raw_prof.strip():\n            profile = json.loads(raw_prof)\n            profile_source = \"INPUT_JSON\"\n        else:\n            profile = dict(_DEFAULT_PROFILE)\n            profile_source = \"DEFAULT_DEMO\"\n\n        try:\n            from tools.seller_guard_engine import audit_seller_payout\n            res = audit_seller_payout(clean, profile, cfg)\n            res[\"profile_source\"] = profile_source\n            try:\n                pct = Decimal(str(res[\"summary\"][\"threshold\"][\"pct\"]))\n                cap_pct = min(pct, Decimal(\"100\"))\n                filled = int((cap_pct / Decimal(\"100\") * Decimal(\"20\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n                bar = \"█\" * filled + \"░\" * (20 - filled)\n                if pct > Decimal(\"100\"):\n                    bar += f\" +{(pct - Decimal('100')):.2f}% OVERFLOW\"\n                res[\"_bar_ascii\"] = f\"[{bar}] {pct}%\"\n                res[\"_bar_label\"] = f\"{pct}% (capped 100% + overflow)\"\n            except Exception:\n                res[\"_bar_ascii\"] = \"[\" + \"░\" * 20 + \"]\"\n            banners = []\n            if cfg.get(\"status\") == \"UNVERIFIED\" or res.get(\"config_status\") == \"UNVERIFIED\":\n                banners.append(\"[PERINGATAN UNVERIFIED: Konfigurasi aturan belum diverifikasi ke teks resmi docs/sources/]\")\n            if \"sales_export_dummy\" in clean or \"DUMMY\" in text or profile_source == \"DEFAULT_DEMO\":\n                banners.append(\"[DUMMY DATASET]\")\n            if banners:\n                res[\"_banners\"] = banners\n            msg = Message(text=json.dumps(res, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n        except Exception as e:\n            err = {\"status\": \"ERROR\", \"reason\": str(e)}\n            msg = Message(text=json.dumps(err, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n"
+                "value": "import json\nimport os\nimport re\nimport sys\nfrom decimal import Decimal, ROUND_HALF_UP\nfrom pathlib import Path\nfrom lfx.custom import Component\nfrom lfx.io import MessageTextInput, Output, SecretStrInput\nfrom lfx.schema.message import Message\n\n_DEFAULT_PROFILE = {\n    \"taxpayer_type\": \"OP\",\n    \"statement_status\": \"UNDER_500\",\n    \"statement_date\": \"2026-09-15\",\n    \"skb_valid\": False,\n    \"other_channel_ytd_gross\": \"125000000\",\n    \"nik\": \"3201011234560001\",\n}\n\n\ndef _find_repo_root() -> Path:\n    for cand in [Path.cwd(), Path(r\"C:\\Users\\Lenovo\\PROJECT\\SEITH - WARDEN\")]:\n        if (cand / \"tools\" / \"seller_guard_engine.py\").exists():\n            return cand\n    return Path.cwd()\n\n\nclass SellerDeterministicVerifierComponent(Component):\n    display_name = \"Seller Deterministic Verifier\"\n    description = \"Kalkulasi deterministik PPh22 0.5% (PMK 37) + Threshold M+1 + Bar ASCII capped + HMAC SellerRef fail-closed.\"\n    icon = \"calculator\"\n    name = \"SellerDeterministicVerifier\"\n    inputs = [\n        MessageTextInput(name=\"clause_text\", display_name=\"Sanitized CSV/Text\", info=\"Output dari PII Sanitizer.\", required=True),\n        MessageTextInput(name=\"seller_profile_json\", display_name=\"Seller Profile JSON (opsional)\", info=\"JSON profil seller dinamis; kosong pakai profil demo.\", required=False, value=\"\"),\n        SecretStrInput(name=\"seller_ref_key\", display_name=\"SELLER_REF_KEY (Global Variable)\", info=\"Global Variable HMAC key.\", value=\"SELLER_REF_KEY\", load_from_db=True, required=False),\n    ]\n    outputs = [Output(display_name=\"Verification Result\", name=\"verification_result\", method=\"verify\")]\n\n    def verify(self) -> Message:\n        inp = self.clause_text\n        text = inp.text if hasattr(inp, \"text\") else str(inp)\n        if text.startswith(\"ERROR: Header CSV tidak valid\"):\n            msg = Message(text=json.dumps({\"status\": \"ERROR\", \"reason\": text}, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n        clean = re.sub(r\"\\[INPUT_SHA256:[^\\]]+\\]\\n\", \"\", text).strip()\n        key = os.environ.get(\"SELLER_REF_KEY\", \"\")\n        if not key:\n            cand_k = str(getattr(self, \"seller_ref_key\", \"\") or \"\").strip()\n            if cand_k and cand_k != \"SELLER_REF_KEY\":\n                key = cand_k\n        if not key:\n            try:\n                key = self.variables.get(\"SELLER_REF_KEY\", \"\") if hasattr(self, \"variables\") and self.variables else \"\"\n            except Exception:\n                key = \"\"\n        if not key:\n            err = {\"status\": \"ERROR\", \"reason\": \"SELLER_REF_KEY tidak disetel (fail-closed). Set Global Variable Langflow SELLER_REF_KEY.\"}\n            msg = Message(text=json.dumps(err, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n        os.environ[\"SELLER_REF_KEY\"] = key\n        root = _find_repo_root()\n        if str(root) not in sys.path:\n            sys.path.insert(0, str(root))\n\n        cfg = {}\n        for cand in [root / \"tests\" / \"fixtures\" / \"config_demo.json\", root / \"data\" / \"kb\" / \"pmk37_config.json\"]:\n            if cand.exists():\n                try:\n                    j = json.loads(cand.read_text(encoding=\"utf-8\"))\n                    if cand.name == \"pmk37_config.json\" and j.get(\"status\") == \"UNVERIFIED\":\n                        continue\n                    cfg = j\n                    break\n                except Exception:\n                    pass\n        if not cfg:\n            cfg = {\"status\": \"UNVERIFIED\", \"effective_date\": None, \"threshold_idr\": \"500000000\"}\n\n        if clean.startswith(\"\\ufeff\"):\n            clean = clean.lstrip(\"\\ufeff\")\n        first = clean.splitlines()[0] if clean.splitlines() else \"\"\n        if \";\" in first and first.count(\";\") > first.count(\",\"):\n            clean = clean.replace(\";\", \",\")\n        header_line = clean.splitlines()[0].lower() if clean.splitlines() else \"\"\n        if \"order_id\" not in header_line or \"gross_invoice_value\" not in header_line:\n            err = {\"status\": \"ERROR\", \"reason\": \"Header CSV tidak valid - butuh 'order_id, gross_invoice_value' (case-insensitive, pemisah , atau ;).\"}\n            msg = Message(text=json.dumps(err, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n\n        raw_prof = getattr(self, \"seller_profile_json\", \"\") or \"\"\n        if isinstance(raw_prof, str) and raw_prof.strip():\n            profile = json.loads(raw_prof)\n            profile_source = \"INPUT_JSON\"\n        else:\n            profile = dict(_DEFAULT_PROFILE)\n            profile_source = \"DEFAULT_DEMO\"\n\n        try:\n            from tools.seller_guard_engine import audit_seller_payout\n            res = audit_seller_payout(clean, profile, cfg)\n            res[\"profile_source\"] = profile_source\n            try:\n                pct = Decimal(str(res[\"summary\"][\"threshold\"][\"pct\"]))\n                cap_pct = min(pct, Decimal(\"100\"))\n                filled = int((cap_pct / Decimal(\"100\") * Decimal(\"20\")).quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n                bar = \"█\" * filled + \"░\" * (20 - filled)\n                if pct > Decimal(\"100\"):\n                    bar += f\" +{(pct - Decimal('100')):.2f}% OVERFLOW\"\n                res[\"_bar_ascii\"] = f\"[{bar}] {pct}%\"\n                res[\"_bar_label\"] = f\"{pct}% (capped 100% + overflow)\"\n            except Exception:\n                res[\"_bar_ascii\"] = \"[\" + \"░\" * 20 + \"]\"\n            banners = []\n            if cfg.get(\"status\") == \"UNVERIFIED\" or res.get(\"config_status\") == \"UNVERIFIED\":\n                banners.append(\"[PERINGATAN UNVERIFIED: Konfigurasi aturan belum diverifikasi ke teks resmi docs/sources/]\")\n            if \"sales_export_dummy\" in clean or \"DUMMY\" in text or profile_source == \"DEFAULT_DEMO\":\n                banners.append(\"[DUMMY DATASET]\")\n            if banners:\n                res[\"_banners\"] = banners\n            msg = Message(text=json.dumps(res, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n        except Exception as e:\n            err = {\"status\": \"ERROR\", \"reason\": str(e)}\n            msg = Message(text=json.dumps(err, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n"
               },
               "clause_text": {
                 "_input_type": "MessageTextInput",
@@ -1669,6 +1669,21 @@
                   "Message",
                   "Text"
                 ]
+              },
+              "seller_ref_key": {
+                "_input_type": "SecretStrInput",
+                "advanced": false,
+                "display_name": "SELLER_REF_KEY (Global Variable)",
+                "dynamic": false,
+                "info": "Global Variable HMAC key.",
+                "input_types": [],
+                "load_from_db": true,
+                "name": "seller_ref_key",
+                "password": true,
+                "required": false,
+                "show": true,
+                "type": "str",
+                "value": "SELLER_REF_KEY"
               }
             },
             "tool_mode": false,
@@ -1685,8 +1700,8 @@
           "width": 320
         },
         "position": {
-          "x": 800,
-          "y": 550
+          "x": 860,
+          "y": 40
         },
         "selected": false,
         "type": "genericNode"
@@ -2425,12 +2440,12 @@
           "width": 320
         },
         "position": {
-          "x": 1250,
-          "y": 300
+          "x": 1320,
+          "y": 440
         },
         "positionAbsolute": {
-          "x": -715.1798010873374,
-          "y": -1342.256094001045
+          "x": 1320,
+          "y": 440
         },
         "selected": false,
         "type": "genericNode"
@@ -2642,12 +2657,12 @@
           "width": 320
         },
         "position": {
-          "x": 1700,
-          "y": 150
+          "x": 1760,
+          "y": 440
         },
         "positionAbsolute": {
-          "x": 416.02309796632085,
-          "y": -1081.5957453651372
+          "x": 1760,
+          "y": 440
         },
         "selected": false,
         "type": "genericNode"
@@ -3386,12 +3401,12 @@
           "width": 320
         },
         "position": {
-          "x": 2100,
-          "y": 300
+          "x": 2200,
+          "y": 440
         },
         "positionAbsolute": {
-          "x": -715.1798010873374,
-          "y": -1342.256094001045
+          "x": 2200,
+          "y": 440
         },
         "selected": false,
         "type": "genericNode"
@@ -3467,7 +3482,7 @@
                 "required": true,
                 "show": true,
                 "type": "code",
-                "value": "import json\nimport os\nimport re\nimport sys\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport urllib.request\nimport urllib.error\nfrom lfx.custom import Component\nfrom lfx.io import MessageTextInput, Output\nfrom lfx.schema.message import Message\n\n\ndef _find_repo_root() -> Path:\n    for cand in [Path.cwd(), Path(r\"C:\\Users\\Lenovo\\PROJECT\\SEITH - WARDEN\")]:\n        if (cand / \"tools\" / \"seller_guard_validator.py\").exists():\n            return cand\n    return Path.cwd()\n\n\nclass SellerSheetsDispatcherComponent(Component):\n    display_name = \"Seller Sheets Dispatcher (11 cols + Bar + Validator)\"\n    description = \"Validasi numerik LLM via NumericConsistencyValidator + Dispatch 11-kolom Seller Guard.\"\n    icon = \"table\"\n    name = \"SellerSheetsDispatcher\"\n    inputs = [\n        MessageTextInput(name=\"audit_report\", display_name=\"LLM Audit Report\", info=\"Narasi/JSON dari Agent RiskSynthesizer.\", required=True),\n        MessageTextInput(name=\"deterministic_json\", display_name=\"Deterministic JSON\", info=\"JSON langsung dari Seller Deterministic Verifier.\", required=False, value=\"\"),\n        MessageTextInput(name=\"sheets_endpoint_url\", display_name=\"Sheets URL (opsional)\", info=\"Override URL, kosong pakai SELLER_GUARD_SHEETS_URL.\", required=False, value=\"\"),\n    ]\n    outputs = [Output(display_name=\"Logged Report\", name=\"logged_report\", method=\"dispatch\")]\n\n    def _get_var(self, name: str, default: str = \"\") -> str:\n        try:\n            if hasattr(self, \"variables\") and self.variables and self.variables.get(name):\n                return str(self.variables.get(name)).strip()\n        except Exception:\n            pass\n        return os.environ.get(name, default).strip()\n\n    def dispatch(self) -> Message:\n        inp = self.audit_report\n        llm_raw = inp.text if hasattr(inp, \"text\") else str(inp)\n        det_inp = getattr(self, \"deterministic_json\", \"\")\n        det_raw = det_inp.text if hasattr(det_inp, \"text\") else str(det_inp or \"\")\n        now = datetime.now(timezone.utc).strftime(\"%Y-%m-%d %H:%M:%S UTC\")\n\n        data = {}\n        for candidate in (det_raw, llm_raw):\n            if not candidate or not candidate.strip():\n                continue\n            try:\n                m = re.search(r\"\\{.*\\}\", candidate, re.DOTALL)\n                parsed = json.loads(m.group(0)) if m else json.loads(candidate)\n                if isinstance(parsed, dict) and (parsed.get(\"findings\") is not None or parsed.get(\"status\") == \"ERROR\"):\n                    data = parsed\n                    break\n            except Exception:\n                continue\n\n        if data.get(\"status\") == \"ERROR\":\n            msg = Message(text=json.dumps(data, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n\n        summary = data.get(\"summary\", {})\n        findings = data.get(\"findings\", [])\n        bar = data.get(\"_bar_ascii\", \"\")\n        banners = data.get(\"_banners\", [])\n        banner_text = \"\\n\".join(banners) + \"\\n\" if banners else \"\"\n\n        root = _find_repo_root()\n        if str(root) not in sys.path:\n            sys.path.insert(0, str(root))\n        validator_note = \"NUMERIC_VALIDATION: SKIPPED\"\n        validated_narrative = llm_raw.strip()\n        if findings and validated_narrative:\n            try:\n                from tools.seller_guard_validator import NumericConsistencyValidator\n                validator = NumericConsistencyValidator(findings)\n                fallback_tpl = f\"Ringkasan deterministik: {len(findings)} temuan, Potential Claim Rp{summary.get('potential_claim_idr', '0')}.\"\n                checked = validator.validate_and_sanitize(\"SUMMARY\", validated_narrative, fallback_tpl)\n                if \"EXPLANATION_FALLBACK\" in checked:\n                    validator_note = \"NUMERIC_VALIDATION: FAILED (fallback deterministik aktif)\"\n                    validated_narrative = checked\n                else:\n                    validator_note = \"NUMERIC_VALIDATION: PASS\"\n            except Exception as e:\n                validator_note = f\"NUMERIC_VALIDATION: ERROR ({e})\"\n\n        report = (\n            f\"{banner_text}# SEITH-WARDEN — Seller Payout & PPh 22 Guard (DUMMY)\\n\"\n            f\"As_of: 2026-10-01 | Verifikasi: {data.get('config_status', 'UNVERIFIED')}\\n\\n\"\n            f\"Bar Threshold: {bar}\\n\\n\"\n            f\"Findings: {len(findings)} | Potential Claim: Rp{summary.get('potential_claim_idr', '0')}\\n\"\n            f\"{validator_note}\\n\"\n            f\"Narasi Tervalidasi: {validated_narrative[:400]}\\n\"\n            f\"Timestamp: {now}\\n\"\n        )\n\n        url = (getattr(self, \"sheets_endpoint_url\", \"\") or self._get_var(\"SELLER_GUARD_SHEETS_URL\")).strip()\n        token = self._get_var(\"SELLER_GUARD_TOKEN\", \"SEITH_SELLER_2026\")\n        if url and findings:\n            target = url + (\"&\" if \"?\" in url else \"?\") + f\"token={token}\"\n            ok_cnt = 0\n            last_err = \"\"\n            for f in findings[:3]:\n                payload = {\n                    \"timestamp\": now,\n                    \"seller_ref\": data.get(\"seller_ref\", \"ANON\"),\n                    \"marketplace\": f.get(\"marketplace\", \"Marketplace A\"),\n                    \"finding_type\": f.get(\"type\", \"UNKNOWN\"),\n                    \"order_count\": len(f.get(\"order_ids\", [])),\n                    \"observed_idr\": f.get(\"observed_idr\", \"0\"),\n                    \"expected_idr\": f.get(\"expected_idr\", \"0\"),\n                    \"delta_idr\": f.get(\"delta_idr\", \"0\"),\n                    \"status\": f.get(\"type\", \"\"),\n                    \"input_sha256\": data.get(\"input_sha256\", \"N/A\"),\n                }\n                try:\n                    req = urllib.request.Request(target, data=json.dumps(payload).encode(\"utf-8\"), headers={\"Content-Type\": \"application/json\"})\n                    with urllib.request.urlopen(req, timeout=10) as resp:\n                        if resp.status == 200:\n                            ok_cnt += 1\n                except Exception as e:\n                    last_err = str(e)\n            if ok_cnt > 0:\n                report += f\"\\n[SHEETS: LIVE HTTP 200 ({ok_cnt} rows sent)]\"\n            else:\n                report += f\"\\n[SHEETS: FAILED ({last_err})]\"\n        else:\n            report += \"\\n[SHEETS: SKIPPED - no URL or no findings]\"\n\n        msg = Message(text=report)\n        self.status = msg\n        return msg\n"
+                "value": "import json\nimport os\nimport re\nimport sys\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport urllib.request\nimport urllib.error\nfrom lfx.custom import Component\nfrom lfx.io import MessageTextInput, Output, SecretStrInput\nfrom lfx.schema.message import Message\n\n\ndef _find_repo_root() -> Path:\n    for cand in [Path.cwd(), Path(r\"C:\\Users\\Lenovo\\PROJECT\\SEITH - WARDEN\")]:\n        if (cand / \"tools\" / \"seller_guard_validator.py\").exists():\n            return cand\n    return Path.cwd()\n\n\nclass SellerSheetsDispatcherComponent(Component):\n    display_name = \"Seller Sheets Dispatcher (11 cols + Bar + Validator)\"\n    description = \"Validasi numerik LLM via NumericConsistencyValidator + Dispatch 11-kolom Seller Guard.\"\n    icon = \"table\"\n    name = \"SellerSheetsDispatcher\"\n    inputs = [\n        MessageTextInput(name=\"audit_report\", display_name=\"LLM Audit Report\", info=\"Narasi/JSON dari Agent RiskSynthesizer.\", required=True),\n        MessageTextInput(name=\"deterministic_json\", display_name=\"Deterministic JSON\", info=\"JSON langsung dari Seller Deterministic Verifier.\", required=False, value=\"\"),\n        MessageTextInput(name=\"sheets_endpoint_url\", display_name=\"Sheets URL (opsional)\", info=\"Override URL, kosong pakai SELLER_GUARD_SHEETS_URL.\", required=False, value=\"\"),\n        SecretStrInput(name=\"sheets_url_var\", display_name=\"SELLER_GUARD_SHEETS_URL (Global Variable)\", value=\"SELLER_GUARD_SHEETS_URL\", load_from_db=True, required=False),\n        SecretStrInput(name=\"sheets_token_var\", display_name=\"SELLER_GUARD_TOKEN (Global Variable)\", value=\"SELLER_GUARD_TOKEN\", load_from_db=True, required=False),\n    ]\n    outputs = [Output(display_name=\"Logged Report\", name=\"logged_report\", method=\"dispatch\")]\n\n    def _get_var(self, name: str, default: str = \"\") -> str:\n        try:\n            if hasattr(self, \"variables\") and self.variables and self.variables.get(name):\n                return str(self.variables.get(name)).strip()\n        except Exception:\n            pass\n        return os.environ.get(name, default).strip()\n\n    def dispatch(self) -> Message:\n        inp = self.audit_report\n        llm_raw = inp.text if hasattr(inp, \"text\") else str(inp)\n        det_inp = getattr(self, \"deterministic_json\", \"\")\n        det_raw = det_inp.text if hasattr(det_inp, \"text\") else str(det_inp or \"\")\n        now = datetime.now(timezone.utc).strftime(\"%Y-%m-%d %H:%M:%S UTC\")\n\n        data = {}\n        for candidate in (det_raw, llm_raw):\n            if not candidate or not candidate.strip():\n                continue\n            try:\n                m = re.search(r\"\\{.*\\}\", candidate, re.DOTALL)\n                parsed = json.loads(m.group(0)) if m else json.loads(candidate)\n                if isinstance(parsed, dict) and (parsed.get(\"findings\") is not None or parsed.get(\"status\") == \"ERROR\"):\n                    data = parsed\n                    break\n            except Exception:\n                continue\n\n        if data.get(\"status\") == \"ERROR\":\n            msg = Message(text=json.dumps(data, ensure_ascii=False, indent=2))\n            self.status = msg\n            return msg\n\n        summary = data.get(\"summary\", {})\n        findings = data.get(\"findings\", [])\n        bar = data.get(\"_bar_ascii\", \"\")\n        banners = data.get(\"_banners\", [])\n        banner_text = \"\\n\".join(banners) + \"\\n\" if banners else \"\"\n\n        root = _find_repo_root()\n        if str(root) not in sys.path:\n            sys.path.insert(0, str(root))\n        validator_note = \"NUMERIC_VALIDATION: SKIPPED\"\n        validated_narrative = llm_raw.strip()\n        if findings and validated_narrative:\n            try:\n                from tools.seller_guard_validator import NumericConsistencyValidator\n                validator = NumericConsistencyValidator(findings)\n                fallback_tpl = f\"Ringkasan deterministik: {len(findings)} temuan, Potential Claim Rp{summary.get('potential_claim_idr', '0')}.\"\n                checked = validator.validate_and_sanitize(\"SUMMARY\", validated_narrative, fallback_tpl)\n                if \"EXPLANATION_FALLBACK\" in checked:\n                    validator_note = \"NUMERIC_VALIDATION: FAILED (fallback deterministik aktif)\"\n                    validated_narrative = checked\n                else:\n                    validator_note = \"NUMERIC_VALIDATION: PASS\"\n            except Exception as e:\n                validator_note = f\"NUMERIC_VALIDATION: ERROR ({e})\"\n\n        report = (\n            f\"{banner_text}# SEITH-WARDEN — Seller Payout & PPh 22 Guard (DUMMY)\\n\"\n            f\"As_of: 2026-10-01 | Verifikasi: {data.get('config_status', 'UNVERIFIED')}\\n\\n\"\n            f\"Bar Threshold: {bar}\\n\\n\"\n            f\"Findings: {len(findings)} | Potential Claim: Rp{summary.get('potential_claim_idr', '0')}\\n\"\n            f\"{validator_note}\\n\"\n            f\"Narasi Tervalidasi: {validated_narrative[:400]}\\n\"\n            f\"Timestamp: {now}\\n\"\n        )\n\n        url_var = str(getattr(self, \"sheets_url_var\", \"\") or \"\").strip()\n        if url_var == \"SELLER_GUARD_SHEETS_URL\":\n            url_var = \"\"\n        url = (getattr(self, \"sheets_endpoint_url\", \"\") or url_var or self._get_var(\"SELLER_GUARD_SHEETS_URL\")).strip()\n        tok_var = str(getattr(self, \"sheets_token_var\", \"\") or \"\").strip()\n        if tok_var == \"SELLER_GUARD_TOKEN\":\n            tok_var = \"\"\n        token = tok_var or self._get_var(\"SELLER_GUARD_TOKEN\", \"SEITH_SELLER_2026\")\n        if url and findings:\n            target = url + (\"&\" if \"?\" in url else \"?\") + f\"token={token}\"\n            ok_cnt = 0\n            last_err = \"\"\n            for f in findings[:3]:\n                payload = {\n                    \"timestamp\": now,\n                    \"seller_ref\": data.get(\"seller_ref\", \"ANON\"),\n                    \"marketplace\": f.get(\"marketplace\", \"Marketplace A\"),\n                    \"finding_type\": f.get(\"type\", \"UNKNOWN\"),\n                    \"order_count\": len(f.get(\"order_ids\", [])),\n                    \"observed_idr\": f.get(\"observed_idr\", \"0\"),\n                    \"expected_idr\": f.get(\"expected_idr\", \"0\"),\n                    \"delta_idr\": f.get(\"delta_idr\", \"0\"),\n                    \"status\": f.get(\"type\", \"\"),\n                    \"input_sha256\": data.get(\"input_sha256\", \"N/A\"),\n                }\n                try:\n                    req = urllib.request.Request(target, data=json.dumps(payload).encode(\"utf-8\"), headers={\"Content-Type\": \"application/json\"})\n                    with urllib.request.urlopen(req, timeout=10) as resp:\n                        if resp.status == 200:\n                            ok_cnt += 1\n                except Exception as e:\n                    last_err = str(e)\n            if ok_cnt > 0:\n                report += f\"\\n[SHEETS: LIVE HTTP 200 ({ok_cnt} rows sent)]\"\n            else:\n                report += f\"\\n[SHEETS: FAILED ({last_err})]\"\n        else:\n            report += \"\\n[SHEETS: SKIPPED - no URL or no findings]\"\n\n        msg = Message(text=report)\n        self.status = msg\n        return msg\n"
               },
               "audit_report": {
                 "_input_type": "MessageTextInput",
@@ -3532,6 +3547,30 @@
                   "Message",
                   "Text"
                 ]
+              },
+              "sheets_url_var": {
+                "_input_type": "SecretStrInput",
+                "advanced": true,
+                "display_name": "SELLER_GUARD_SHEETS_URL (Global Variable)",
+                "load_from_db": true,
+                "name": "sheets_url_var",
+                "password": true,
+                "required": false,
+                "show": true,
+                "type": "str",
+                "value": "SELLER_GUARD_SHEETS_URL"
+              },
+              "sheets_token_var": {
+                "_input_type": "SecretStrInput",
+                "advanced": true,
+                "display_name": "SELLER_GUARD_TOKEN (Global Variable)",
+                "load_from_db": true,
+                "name": "sheets_token_var",
+                "password": true,
+                "required": false,
+                "show": true,
+                "type": "str",
+                "value": "SELLER_GUARD_TOKEN"
               }
             },
             "tool_mode": false,
@@ -3548,8 +3587,8 @@
           "width": 320
         },
         "position": {
-          "x": 2550,
-          "y": 300
+          "x": 2640,
+          "y": 220
         },
         "selected": false,
         "type": "genericNode"
@@ -3848,8 +3887,8 @@
           "width": 192
         },
         "position": {
-          "x": 3000,
-          "y": 300
+          "x": 3080,
+          "y": 220
         },
         "selected": false,
         "type": "genericNode"
@@ -4257,9 +4296,9 @@
       }
     ],
     "viewport": {
-      "x": 50,
-      "y": 100,
-      "zoom": 0.55
+      "x": 60,
+      "y": 80,
+      "zoom": 0.45
     }
   }
 }

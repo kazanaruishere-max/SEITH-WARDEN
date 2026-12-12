@@ -236,6 +236,46 @@ uv run python tools/workbench_server.py  # → buka http://127.0.0.1:8765
 
 ---
 
+## Tangkapan Layar & Panduan Uji Coba (Step-by-Step) | Screenshots & Try-It Guide
+
+### A. Uji Coba via Compliance Officer Workbench (`http://127.0.0.1:8765`)
+
+**Langkah 1 — Jalankan Workbench:**
+```powershell
+$env:SELLER_REF_KEY = "demo-secret-key-2026"
+uv run python tools/workbench_server.py
+```
+Buka browser ke `http://127.0.0.1:8765`.
+
+**Langkah 2 — Tab 1: Uji 1 Pasal SOP (Single-Clause Sandbox & HITL)**
+1. Pilih salah satu contoh cepat (*Contoh Melanggar Batas + Ada NIK* / *Contoh Denda 100% (Aman)* / *Contoh Kalimat Tidak Jelas*) atau tempel 1 pasal SOP.
+2. Klik **Periksa Pasal Ini** → periksa bukti redaksi PII lokal (*NIK/Email disembunyikan*), perbandingan **Bunyi Pasal Saat Ini vs Saran Perbaikan**, dan klik **Setujui Saran Perbaikan** / **Tolak Saran** untuk mencatat keputusan tim hukum.
+
+![Single-Clause Sandbox & HITL](docs/assets/demo-workbench-sandbox.png)
+
+**Langkah 3 — Tab 2: Periksa Dokumen SOP & Ekspor Laporan**
+1. Klik **Coba Contoh SOP (10 Pasal)** atau **Unggah File SOP (`.txt` / `.md`)**.
+2. Klik **Periksa Semua Pasal** → tinjau tabel perbandingan berdampingan dan unduh hasilnya dalam format **Word (`.DOC`)**, **Teks Rapi (`.TXT`)**, **Excel (`.CSV`)**, atau **Cetak / Simpan PDF**.
+
+![Batch SOP Audit & Side-by-Side Diff](docs/assets/demo-workbench-batch.png)
+
+**Langkah 4 — Tab 3: Cek Potongan Pajak Marketplace (Seller PPh 22 Guard)**
+1. Klik **Coba Data Contoh (66 Transaksi)** atau **Unggah Laporan Penjualan (`.csv`)**.
+2. Sesuaikan profil usaha (*Jenis Usaha*, *Status Surat Pernyataan*, *SKB*, dan *Omzet Kanal Lain* dalam format `Rp`).
+3. Klik **Hitung & Periksa Pajak** → lihat total omzet gabungan (`Rp533.000.000`), posisi batas `Rp500` juta (`106,60%`), jumlah temuan (`10`), dana bisa diklaim (`Rp70.000`), serta saran tindakan per baris.
+
+![Seller PPh 22 Guard Workbench](docs/assets/demo-workbench-seller.png)
+
+### B. Uji Coba via Langflow Desktop Playground (`http://127.0.0.1:7860`)
+
+1. Pastikan `GOOGLE_API_KEY` aktif di Langflow *Settings → Model Providers* dan Global Variables (`SELLER_REF_KEY`, `SELLER_GUARD_SHEETS_URL`, `SELLER_GUARD_TOKEN`) sudah disetel.
+2. Buka **`SEITH-WARDEN Seller Guard (4621)`** → klik **Playground**, salin CSV 66 baris (`Get-Content data/sop_dummy/sales_export_dummy.csv -Raw | Set-Clipboard`), tempel (`Ctrl+V`) ke chat, dan kirim.
+3. Sistem menjalankan verifier deterministik `Decimal` + validasi angka LLM (`NumericConsistencyValidator`) + pencatatan langsung ke Google Sheets (`[SHEETS: LIVE HTTP 200 (3 rows sent)]`).
+
+![Langflow Desktop Playground Seller Guard Live](docs/assets/demo-langflow-playground.png)
+
+---
+
 ## Verifikasi | Verification
 
 ```bash
