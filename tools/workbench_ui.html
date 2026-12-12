@@ -94,7 +94,7 @@
   }
   .card-title { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
   .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
-  textarea, input[type="number"], select {
+  textarea, input[type="text"], input[type="number"], select {
     width: 100%;
     padding: 11px 13px;
     border: 1px solid var(--line);
@@ -199,6 +199,11 @@
     aside.sidebar { width: 100%; border-right: 0; border-bottom: 1px solid var(--line); }
     .content { padding: 20px 16px; }
   }
+  @media print {
+    aside.sidebar, .toolbar, textarea, select, input, details.tech-box, .file-label { display: none !important; }
+    .content { padding: 0; max-width: 100%; }
+    .card { border: 0; padding: 8px 0; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -281,8 +286,10 @@
 Pasal 2: Lock Cap 100% dari pokok sesuai PADK 2026.</textarea>
         <div class="toolbar">
           <button id="btn-bt" class="btn" onclick="runBatch()">Periksa Semua Pasal</button>
-          <button class="btn-ghost" onclick="downloadExport('md')">Unduh Laporan (.MD)</button>
+          <button class="btn-ghost" onclick="downloadExport('doc')">Unduh Dokumen Word (.DOC)</button>
+          <button class="btn-ghost" onclick="downloadExport('txt')">Unduh Teks Rapi (.TXT)</button>
           <button class="btn-ghost" onclick="downloadExport('csv')">Unduh Tabel Excel (.CSV)</button>
+          <button class="btn-ghost" onclick="window.print()">Cetak / Simpan PDF</button>
         </div>
       </div>
       <div id="bt-out"></div>
@@ -324,8 +331,8 @@ Pasal 2: Lock Cap 100% dari pokok sesuai PADK 2026.</textarea>
             <span class="hint">Jika punya SKB aktif, transaksi bebas dari pemotongan.</span>
           </label>
           <label class="field">Omzet dari Toko / Kanal Lain Tahun Ini (Rp)
-            <input id="prof-other" type="number" value="125000000" min="0" step="1000000">
-            <span class="hint">Digabungkan untuk menghitung batas Rp500 juta secara akurat.</span>
+            <input id="prof-other" type="text" inputmode="decimal" value="Rp 125.000.000" onblur="formatIdrInput(this)" oninput="previewIdrHint()">
+            <span id="prof-other-hint" class="hint">Terbaca: Rp125.000.000 (mendukung format Rp, titik ribuan, atau desimal).</span>
           </label>
         </div>
 
@@ -336,7 +343,9 @@ Pasal 2: Lock Cap 100% dari pokok sesuai PADK 2026.</textarea>
 
         <div class="toolbar" style="margin-top:14px;">
           <button id="btn-sg" class="btn" onclick="runSeller()">Hitung &amp; Periksa Pajak</button>
-          <button class="btn-ghost" onclick="downloadSellerMd()">Unduh Ringkasan Laporan (.MD)</button>
+          <button class="btn-ghost" onclick="downloadSeller('doc')">Unduh Dokumen Word (.DOC)</button>
+          <button class="btn-ghost" onclick="downloadSeller('txt')">Unduh Teks Rapi (.TXT)</button>
+          <button class="btn-ghost" onclick="window.print()">Cetak / Simpan PDF</button>
         </div>
       </div>
       <div id="sg-out"></div>
@@ -351,7 +360,30 @@ let lastSeller = null;
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
-function fmtRp(v) { return 'Rp' + Number(v || 0).toLocaleString('id-ID'); }
+function fmtRp(v) { return 'Rp' + Number(v || 0).toLocaleString('id-ID', {maximumFractionDigits: 2}); }
+function parseIdrInput(raw) {
+  let s = String(raw || '0').replace(/[^\d.,]/g, '').trim();
+  if (!s) return 0;
+  if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (s.includes(',')) {
+    const parts = s.split(',');
+    s = (parts[parts.length - 1].length === 3 && parts.length > 1) ? s.replace(/,/g, '') : s.replace(',', '.');
+  } else if ((s.match(/\./g) || []).length > 1 || (s.includes('.') && s.split('.').pop().length === 3)) {
+    s = s.replace(/\./g, '');
+  }
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+}
+function formatIdrInput(el) {
+  const n = parseIdrInput(el.value);
+  el.value = 'Rp ' + n.toLocaleString('id-ID', {maximumFractionDigits: 2});
+  previewIdrHint();
+}
+function previewIdrHint() {
+  const n = parseIdrInput(document.getElementById('prof-other').value);
+  document.getElementById('prof-other-hint').textContent =
+    'Terbaca: Rp' + n.toLocaleString('id-ID', {maximumFractionDigits: 2}) + ' (mendukung format Rp, titik ribuan, atau desimal).';
+}
 
 const STATUS_LABELS = {
   HIGH: ['Pelanggaran Batas (Perlu Revisi)', 'pill-high'],
@@ -529,10 +561,16 @@ function renderBatch() {
 
 function downloadExport(ext) {
   if (!lastBatch || lastBatch.status === 'ERROR') return;
-  const content = ext === 'md' ? lastBatch.export_markdown : lastBatch.export_csv;
+  const map = {
+    txt: [lastBatch.export_txt, 'text/plain;charset=utf-8', 'laporan_audit_sop.txt'],
+    doc: [lastBatch.export_doc_html, 'application/msword;charset=utf-8', 'laporan_audit_sop.doc'],
+    csv: [lastBatch.export_csv, 'text/csv;charset=utf-8', 'laporan_audit_sop.csv']
+  };
+  const cfg = map[ext];
+  if (!cfg) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], {type: 'text/plain;charset=utf-8'}));
-  a.download = 'laporan_audit_sop.' + ext;
+  a.href = URL.createObjectURL(new Blob([cfg[0]], {type: cfg[1]}));
+  a.download = cfg[2];
   a.click();
 }
 
@@ -546,7 +584,7 @@ async function runSeller() {
       statement_status: document.getElementById('prof-stmt').value,
       statement_date: '2026-09-15',
       skb_valid: document.getElementById('prof-skb').value === 'true',
-      other_channel_ytd_gross: document.getElementById('prof-other').value || '0',
+      other_channel_ytd_gross: String(parseIdrInput(document.getElementById('prof-other').value)),
       nik: '3201011234560001'
     };
     const d = await post('/api/seller-audit', {csv_text: document.getElementById('sg-input').value, profile});
@@ -595,11 +633,17 @@ async function runSeller() {
   }
 }
 
-function downloadSellerMd() {
-  if (!lastSeller || !lastSeller.export_markdown) return;
+function downloadSeller(ext) {
+  if (!lastSeller || lastSeller.status === 'ERROR') return;
+  const map = {
+    txt: [lastSeller.export_txt, 'text/plain;charset=utf-8', 'laporan_pajak_seller.txt'],
+    doc: [lastSeller.export_doc_html, 'application/msword;charset=utf-8', 'laporan_pajak_seller.doc']
+  };
+  const cfg = map[ext];
+  if (!cfg) return;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([lastSeller.export_markdown], {type: 'text/markdown;charset=utf-8'}));
-  a.download = 'laporan_pajak_seller.md';
+  a.href = URL.createObjectURL(new Blob([cfg[0]], {type: cfg[1]}));
+  a.download = cfg[2];
   a.click();
 }
 </script>

@@ -74,8 +74,9 @@ class TestWorkbenchServer(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(data["total_clauses"], 2)
         self.assertEqual(data["high_count"], 1)
-        self.assertIn("Klausul Lama", data["export_markdown"])
-        self.assertIn("clause_id,risk_level", data["export_csv"])
+        self.assertIn("LAPORAN PRA-AUDIT SOP", data["export_txt"])
+        self.assertIn("<table>", data["export_doc_html"])
+        self.assertIn("Pasal,Status Risiko", data["export_csv"])
 
     def test_api_seller_audit_66_rows_matches_oracle(self):
         csv_path = ROOT / "data" / "sop_dummy" / "sales_export_dummy.csv"
@@ -88,7 +89,29 @@ class TestWorkbenchServer(unittest.TestCase):
         self.assertEqual(data["summary"]["potential_claim_idr"], "70000")
         self.assertEqual(data["summary"]["threshold"]["pct"], "106.60")
         self.assertIn("+6.60% OVERFLOW", data["bar_ascii"])
-        self.assertIn("Laporan Rekonsiliasi PPh 22 Seller", data["export_markdown"])
+        self.assertIn("LAPORAN REKONSILIASI PPH 22", data["export_txt"])
+        self.assertIn("<table>", data["export_doc_html"])
+
+    def test_seller_audit_accepts_formatted_idr_and_float_profile(self):
+        csv_path = ROOT / "data" / "sop_dummy" / "sales_export_dummy.csv"
+        csv_txt = csv_path.read_text(encoding="utf-8")
+        code, data = _post_json(
+            f"{self.base}/api/seller-audit",
+            {
+                "csv_text": csv_txt,
+                "use_demo_config": True,
+                "profile": {
+                    "taxpayer_type": "OP",
+                    "statement_status": "UNDER_500",
+                    "statement_date": "2026-09-15",
+                    "skb_valid": False,
+                    "other_channel_ytd_gross": "Rp 125.000.000,50",
+                    "nik": "3201011234560001",
+                },
+            },
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(data["summary"]["threshold"]["cumulative_gross_idr"], "533000000.50")
 
     def test_get_samples_and_hitl_history(self):
         with urllib.request.urlopen(f"{self.base}/api/samples?kind=sop", timeout=5) as resp:

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.ceiling_verify import verify_all_ceilings
-from tools.clause_diff import build_clause_diff, format_side_by_side_markdown
+from tools.clause_diff import build_clause_diff
 from tools.pii_sanitizer import sanitize_sop_text
 from tools.sandbox_preview import _draft_remediation, run_sandbox_preview
 from tools.seller_guard_engine import audit_seller_payout
@@ -79,24 +79,58 @@ def _split_clauses(sop_text: str) -> list[str]:
     return chunks
 
 
-def _build_batch_exports(rows: list[dict[str, Any]]) -> tuple[str, str]:
-    md_parts = ["# Laporan Pra-Audit SOP SEITH-WARDEN\n"]
+def _build_batch_exports(rows: list[dict[str, Any]]) -> tuple[str, str, str]:
+    txt_lines = [
+        "LAPORAN PRA-AUDIT SOP — SEITH-WARDEN",
+        "=" * 56,
+        f"Total Pasal Diperiksa: {len(rows)}",
+        "",
+    ]
+    doc_rows = []
     buf = io.StringIO()
+    buf.write("\ufeff")
     writer = csv.writer(buf)
-    writer.writerow(["clause_id", "risk_level", "legal_basis", "approval_status", "revised"])
-    for r in rows:
-        md_parts.append(f"### {r['clause_id']} ({r['risk_level']})\n")
-        md_parts.append(format_side_by_side_markdown(r["diff"]) + "\n")
+    writer.writerow(["Pasal", "Status Risiko", "Bunyi Saat Ini", "Saran Perbaikan", "Dasar Hukum"])
+    for idx, r in enumerate(rows, start=1):
+        d = r["diff"]
+        txt_lines.extend(
+            [
+                f"{idx}. {r['clause_id']} — Status: {r['risk_level']}",
+                f"   Bunyi Saat Ini : {d['original_clause']}",
+                f"   Saran Perbaikan: {d['revised_clause']}",
+                f"   Dasar Hukum    : {d['legal_basis']}",
+                "",
+            ]
+        )
+        doc_rows.append(
+            f"<tr><td>{r['clause_id']}</td><td>{r['risk_level']}</td>"
+            f"<td>{d['original_clause']}</td><td>{d['revised_clause']}</td>"
+            f"<td>{d['legal_basis']}</td></tr>"
+        )
         writer.writerow(
             [
                 r["clause_id"],
                 r["risk_level"],
-                r["diff"]["legal_basis"],
-                r["diff"]["approval_status"],
-                r["diff"]["revised_clause"],
+                d["original_clause"],
+                d["revised_clause"],
+                d["legal_basis"],
             ]
         )
-    return "\n".join(md_parts), buf.getvalue()
+    txt_lines.append("Catatan: Preliminary Advisory — Keputusan akhir tetap di tangan tim Anda.")
+    doc_html = (
+        "<html><head><meta charset='utf-8'><style>"
+        "body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#111;}"
+        "table{border-collapse:collapse;width:100%;margin-top:12px;}"
+        "th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top;}"
+        "th{background:#e2e8f0;}</style></head><body>"
+        "<h2>Laporan Pra-Audit SOP — SEITH-WARDEN</h2>"
+        f"<p>Total Pasal Diperiksa: <b>{len(rows)}</b></p>"
+        "<table><tr><th>Pasal</th><th>Status</th><th>Bunyi Saat Ini</th>"
+        f"<th>Saran Perbaikan</th><th>Dasar Hukum</th></tr>{''.join(doc_rows)}</table>"
+        "<p><i>Catatan: Preliminary Advisory — Keputusan akhir tetap di tangan tim Anda.</i></p>"
+        "</body></html>"
+    )
+    return "\n".join(txt_lines), doc_html, buf.getvalue()
 
 
 def handle_sop_batch(payload: dict[str, Any]) -> dict[str, Any]:
@@ -128,14 +162,15 @@ def handle_sop_batch(payload: dict[str, Any]) -> dict[str, Any]:
         cid = m_id.group(0) if m_id else f"Klausul-{idx}"
         items.append({"clause_id": cid, "risk_level": risk, "diff": diff})
 
-    exp_md, exp_csv = _build_batch_exports(items)
+    exp_txt, exp_doc, exp_csv = _build_batch_exports(items)
     return {
         "status": "OK",
         "total_clauses": len(items),
         "high_count": sum(1 for i in items if i["risk_level"] == "HIGH"),
         "medium_count": sum(1 for i in items if i["risk_level"] == "MEDIUM"),
         "items": items,
-        "export_markdown": exp_md,
+        "export_txt": exp_txt,
+        "export_doc_html": exp_doc,
         "export_csv": exp_csv,
     }
 
@@ -152,6 +187,21 @@ def _build_bar_ascii(pct_str: str) -> str:
     return f"[{bar}] {pct}%"
 
 
+def _parse_idr_amount(raw: Any) -> str:
+    """Normalize Indonesian currency/float strings (e.g. 'Rp 125.000.000,50') for Decimal."""
+    s = re.sub(r"[^\d.,]", "", str(raw or "0")).strip()
+    if not s:
+        return "0"
+    if "," in s and "." in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        parts = s.split(",")
+        s = s.replace(",", "") if len(parts[-1]) == 3 and len(parts) > 1 else s.replace(",", ".")
+    elif s.count(".") > 1 or (len(s.split(".")[-1]) == 3 and len(s.split(".")) == 2):
+        s = s.replace(".", "")
+    return str(Decimal(s)).replace(".", ",")
+
+
 def handle_seller_audit(payload: dict[str, Any]) -> dict[str, Any]:
     """Run deterministic Seller PPh 22 audit for the Workbench UI."""
     csv_text = str(payload.get("csv_text", "")).strip()
@@ -166,7 +216,8 @@ def handle_seller_audit(payload: dict[str, Any]) -> dict[str, Any]:
     use_demo = bool(payload.get("use_demo_config", False)) or "ORD-2026-074" in csv_text
     cfg_rel = "tests/fixtures/config_demo.json" if use_demo else "data/kb/pmk37_config.json"
     cfg = json.loads((ROOT / cfg_rel).read_text(encoding="utf-8"))
-    prof = payload.get("profile") or dict(_DEFAULT_SELLER_PROFILE)
+    prof = dict(payload.get("profile") or _DEFAULT_SELLER_PROFILE)
+    prof["other_channel_ytd_gross"] = _parse_idr_amount(prof.get("other_channel_ytd_gross", "0"))
 
     res = audit_seller_payout(csv_text, prof, cfg)
     res["bar_ascii"] = _build_bar_ascii(str(res["summary"]["threshold"]["pct"]))
@@ -175,22 +226,43 @@ def handle_seller_audit(payload: dict[str, Any]) -> dict[str, Any]:
         banners.append("[DUMMY DATASET]")
     res["banners"] = banners
     th = res["summary"]["threshold"]
-    lines = [
-        "# Laporan Rekonsiliasi PPh 22 Seller — SEITH-WARDEN",
-        f"- **Status Aturan:** {cfg.get('status', 'PRIMARY')}",
-        f"- **Bar Threshold:** `{res['bar_ascii']}` ({th.get('status')})",
-        f"- **Kumulatif Omzet:** Rp{th.get('cumulative_gross_idr', '0')}",
-        f"- **Potential Claim:** Rp{res['summary'].get('potential_claim_idr', '0')}",
-        f"- **Input SHA-256:** `{res.get('input_sha256', '')}`",
+    txt_lines = [
+        "LAPORAN REKONSILIASI PPH 22 MARKETPLACE — SEITH-WARDEN",
+        "=" * 58,
+        f"Status Aturan   : {cfg.get('status', 'PRIMARY')} (PMK 37/2025 & PENG-46/PJ.09/2026)",
+        f"Total Omzet     : Rp{th.get('cumulative_gross_idr', '0')}",
+        f"Posisi Ambang   : {th.get('pct', '0')}% ({th.get('status', '-')})",
+        f"Total Temuan    : {len(res.get('findings', []))} temuan",
+        f"Bisa Diklaim    : Rp{res['summary'].get('potential_claim_idr', '0')}",
+        f"Sidik Jari File : {res.get('input_sha256', '')}",
         "",
-        "| Finding ID | Tipe | Marketplace | Observed | Expected | Delta |",
-        "|:---|:---|:---|---:|---:|---:|",
+        "Rincian Temuan:",
     ]
-    for f in res.get("findings", []):
-        lines.append(
-            f"| {f.get('finding_id')} | {f.get('type')} | {f.get('marketplace', '-')} | "
-            f"{f.get('observed_idr', '0')} | {f.get('expected_idr', '0')} | "
-            f"{f.get('delta_idr', '0')} |"
+    doc_rows = []
+    for idx, f in enumerate(res.get("findings", []), start=1):
+        txt_lines.append(
+            f"{idx}. [{f.get('finding_id')}] {f.get('type')} | {f.get('marketplace', '-')} | "
+            f"Dipotong: Rp{f.get('observed_idr', '0')} | "
+            f"Seharusnya: Rp{f.get('expected_idr', '0')} | Klaim: Rp{f.get('delta_idr', '0')}"
         )
-    res["export_markdown"] = "\n".join(lines)
+        doc_rows.append(
+            f"<tr><td>{f.get('finding_id')}</td><td>{f.get('type')}</td>"
+            f"<td>{f.get('marketplace', '-')}</td><td>Rp{f.get('observed_idr', '0')}</td>"
+            f"<td>Rp{f.get('expected_idr', '0')}</td><td>Rp{f.get('delta_idr', '0')}</td></tr>"
+        )
+    res["export_txt"] = "\n".join(txt_lines)
+    res["export_doc_html"] = (
+        "<html><head><meta charset='utf-8'><style>"
+        "body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#111;}"
+        "table{border-collapse:collapse;width:100%;margin-top:12px;}"
+        "th,td{border:1px solid #999;padding:6px 8px;text-align:left;}"
+        "th{background:#e2e8f0;}</style></head><body>"
+        "<h2>Laporan Rekonsiliasi PPh 22 Marketplace — SEITH-WARDEN</h2>"
+        f"<p>Total Omzet: <b>Rp{th.get('cumulative_gross_idr', '0')}</b> | "
+        f"Batas Rp500 Juta: <b>{th.get('pct', '0')}% ({th.get('status', '-')})</b> | "
+        f"Dana Bisa Diklaim: <b>Rp{res['summary'].get('potential_claim_idr', '0')}</b></p>"
+        "<table><tr><th>ID</th><th>Jenis Masalah</th><th>Platform</th>"
+        "<th>Dipotong</th><th>Seharusnya</th><th>Bisa Diklaim</th></tr>"
+        f"{''.join(doc_rows)}</table></body></html>"
+    )
     return res
